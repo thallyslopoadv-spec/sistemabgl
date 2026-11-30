@@ -845,7 +845,8 @@
       <!-- QUADRO DE TRABALHO: o conteúdo é montado em 09-rotina.js -->
       <div class="rk-topo">
         <h1>Rotina</h1>
-        <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualizações da rotina"></nav>
+        <div class="rk-escopo" id="rk-escopo" role="radiogroup" aria-label="De quem são as tarefas exibidas"></div>
+        <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualização"></nav>
         <div class="rk-topo-dir">
           <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefas" oninput="buscaRotina(this.value)" autocomplete="off"><kbd>/</kbd></label>
           <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i><span>Nova tarefa</span></button>
@@ -855,7 +856,8 @@
       <div class="rk-chips" id="rk-chips" style="display:none"></div>
 
       <div class="rk-area-quadro" id="rk-area-quadro">
-        <div class="rk-quadro" id="rk-quadro"></div>
+        <!-- esqueleto exibido até o primeiro desenho com os dados -->
+        <div class="rk-quadro" id="rk-quadro" aria-busy="true"><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:70px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:96px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:84px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:120px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section></div>
         <aside class="rk-lateral" id="rk-lateral" aria-label="Próximos prazos fatais"></aside>
       </div>
       <div class="rk-area-lista" id="rk-area-lista" style="display:none"><div id="rk-lista"></div></div>
@@ -899,6 +901,7 @@
       <!-- painel da tarefa (abre por cima de qualquer visualização) -->
       <div class="rk-veu" id="rk-veu" onclick="fecharTarefaRotina()"></div>
       <aside class="rk-gaveta" id="rk-gaveta" aria-label="Detalhes da tarefa"></aside>
+      <div class="rk-menu" id="rk-menu" role="menu"></div>
     </div>
 
     <!-- ─── VIEW: ASSESSORIAS ─── -->

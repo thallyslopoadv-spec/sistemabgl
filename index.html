@@ -2151,294 +2151,447 @@ kbd{font-family:var(--font-sans);font-size:10.5px;font-weight:600;line-height:1;
 }
 /* ═══════════════════════════════════════════════════════════
    ROTINA — QUADRO DE TRABALHO (Kanban)
-   Colunas por etapa, cartões com prazo à vista, painel de prazos fatais
-   à direita e painel da tarefa deslizando por cima. Lista e calendário
-   reaproveitam os mesmos selos (categoria, prazo, prioridade).
+   Direção visual: fundo neutro frio (não bege), colunas com identidade de
+   cor por etapa, cartões brancos com profundidade e microinterações
+   discretas. O azul-marinho da BGL segue como cor de ação e marca;
+   vermelho só para atraso e situação crítica, âmbar para alerta, verde
+   para concluído/aprovado.
    Carrega depois de legacy/06-rotina.css (toast, botão de nova tarefa e
    painéis de desempenho/projetos/recados continuam vindo de lá).
    ═══════════════════════════════════════════════════════════ */
 
 #view-rotina{
-  max-width:none;padding:16px 22px 16px;
-  /* urgência dos prazos */
-  --u-red:#b23b3b;--u-red-bg:#fbeaea;--u-red-tx:#8f2f2f;
+  max-width:none;padding:14px 22px 14px;
+  --rk-fundo:#eef0f4;
+  --rk-linha:#dfe3ea;--rk-linha-forte:#cbd2dc;
+  --rk-tx:#111a2b;--rk-tx2:#4b5567;--rk-tx3:#7c8698;
+  --rk-sombra:0 1px 2px rgba(17,26,43,.06),0 1px 3px rgba(17,26,43,.05);
+  --rk-sombra-hover:0 10px 24px -10px rgba(17,26,43,.22),0 2px 6px -2px rgba(17,26,43,.08);
+  --rk-verm:#d14343;--rk-verm-bg:#fdecec;--rk-verm-tx:#a52a2a;
+  --rk-amb:#c27c0e;--rk-amb-bg:#fdf3e1;--rk-amb-tx:#8a5a06;
+  --rk-verde:#2e8a4a;--rk-verde-bg:#e8f5ec;--rk-verde-tx:#21683a;
+  --rk-roxo:#7650c4;--rk-roxo-bg:#f1ecfb;--rk-roxo-tx:#5a3a9e;
+  --rk-azul:#2f6bd0;--rk-azul-bg:#e9f0fc;
+  --rk-ease:cubic-bezier(.2,.8,.2,1);
+  /* compatibilidade com a gaveta, a lista e o calendário */
+  --u-red:var(--rk-verm);--u-red-bg:var(--rk-verm-bg);--u-red-tx:var(--rk-verm-tx);
   --u-ora:#d0652b;--u-ora-bg:#fcede3;--u-ora-tx:#9c4515;
-  --u-yel:#d6a419;--u-yel-bg:#fcf4d7;--u-yel-tx:#7a5c00;
-  --u-neu:#c2bbac;--u-neu-bg:#f1eee7;--u-neu-tx:#4a5363;
-  --roxo:#6b4f9e;--roxo-bg:#f1ecf8;
+  --u-yel:var(--rk-amb);--u-yel-bg:var(--rk-amb-bg);--u-yel-tx:var(--rk-amb-tx);
+  --u-neu:#c2bbac;--u-neu-bg:#eef0f4;--u-neu-tx:#4b5567;
+  --roxo:var(--rk-roxo);--roxo-bg:var(--rk-roxo-bg);
 }
+/* com a Rotina aberta, o fundo da página e o cabeçalho ficam no tom neutro frio */
+body:has(#view-rotina.active){background:#eef0f4}
+body:has(#view-rotina.active) .cabecalho{background:rgba(238,240,244,.86);border-bottom-color:#dfe3ea}
 
-/* ─── topo: título, visualizações, busca e nova tarefa (uma linha) ─── */
-.rk-topo{display:flex;align-items:center;gap:20px;margin-bottom:12px;min-height:38px}
-.rk-topo h1{font-family:var(--font-serif);font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1;color:var(--navy);margin:0}
-.rk-abas{display:flex;align-items:center;gap:2px;min-width:0}
-.rk-aba{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:none;border-radius:7px;background:transparent;
-  font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--t3);cursor:pointer;white-space:nowrap;transition:color .12s,background .12s}
-.rk-aba:hover{color:var(--t);background:rgba(22,36,61,.04)}
-.rk-aba.on{color:var(--navy);font-weight:600;background:rgba(22,36,61,.07)}
-.rk-aba i{font-size:15px}
-.rk-aba em{font-style:normal;font-size:11px;font-weight:600;color:var(--t3);font-variant-numeric:tabular-nums}
-.rk-aba.on em{color:var(--navy-soft)}
-.rk-aba-mais{padding:0 8px;color:var(--t3)}
-.rk-aba-mais i{font-size:17px}
-.rk-aba-mais.aberto{background:rgba(22,36,61,.07);color:var(--navy)}
+/* ─── botões e ícones base ─── */
+.rk-btn-ico{width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--rk-tx3);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;transition:background .15s,color .15s,border-color .15s}
+.rk-btn-ico:hover,.rk-btn-ico.aberto{background:#fff;border-color:var(--rk-linha);color:var(--navy);box-shadow:var(--rk-sombra)}
+.rk-btn-ico.mini{width:26px;height:26px;font-size:16px;border-radius:7px}
+.rk-btn-ico:focus-visible,.rk-ctl:focus-visible,.rk-ind:focus-visible,.rk-vis:focus-visible,.rk-escopo button:focus-visible,.rk-col-add:focus-visible{outline:2px solid var(--rk-azul);outline-offset:2px}
+.rk-b1,.rk-b0{height:30px;padding:0 13px;border-radius:8px;font-family:var(--font-sans);font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+.rk-b1{border:1px solid var(--navy);background:var(--navy);color:#fff}
+.rk-b1:hover{background:var(--navy-soft)}
+.rk-b0{border:1px solid var(--rk-linha-forte);background:#fff;color:var(--rk-tx2)}
+.rk-b0:hover{border-color:var(--navy-soft);color:var(--navy)}
+.rk-ico{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--rk-tx3);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.rk-ico:hover{background:#e6e9ef;color:var(--navy)}
+
+/* ─── topo: título, escopo, visualização, busca e nova tarefa ─── */
+.rk-topo{display:flex;align-items:center;gap:14px;margin-bottom:12px;min-height:40px}
+.rk-topo h1{font-family:var(--font-serif);font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1;color:var(--navy);margin:0 4px 0 0}
+/* escopo: Minha mesa × Todas as tarefas */
+.rk-escopo{display:inline-flex;padding:3px;gap:2px;background:#e1e5ec;border-radius:11px;box-shadow:inset 0 1px 2px rgba(17,26,43,.06)}
+.rk-escopo button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 6px;border:none;border-radius:8px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;font-weight:600;color:var(--rk-tx2);cursor:pointer;white-space:nowrap;transition:background .18s,color .18s,box-shadow .18s}
+.rk-escopo button>i{font-size:16px;margin-left:4px}
+.rk-escopo button:hover:not(.on):not(:disabled){color:var(--rk-tx);background:rgba(255,255,255,.5)}
+.rk-escopo button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(17,26,43,.14),0 0 0 1px rgba(17,26,43,.04)}
+.rk-escopo button:disabled{opacity:.45;cursor:not-allowed}
+.rk-escopo em{font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:rgba(17,26,43,.08);
+  color:var(--rk-tx2);display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.rk-escopo button.on em{background:var(--navy);color:#fff}
+.rk-esc-av{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700}
+/* visualização */
+.rk-abas{display:flex;align-items:center;gap:6px;min-width:0}
+.rk-vis-grupo{display:inline-flex;gap:2px}
+.rk-vis{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:none;border-radius:8px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--rk-tx3);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.rk-vis i{font-size:17px}
+.rk-vis:hover{color:var(--rk-tx);background:rgba(17,26,43,.05)}
+.rk-vis.on{color:var(--navy);font-weight:600;background:#fff;box-shadow:var(--rk-sombra)}
+.rk-vis-painel{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:8px;background:var(--navy);color:#fff;font-size:13px;font-weight:600}
 .rk-topo-dir{margin-left:auto;display:flex;align-items:center;gap:8px}
-.rk-busca{display:flex;align-items:center;gap:7px;height:34px;padding:0 8px 0 10px;border:1px solid var(--border);border-radius:8px;
-  background:var(--surface);width:250px;transition:border-color .12s,box-shadow .12s,width .2s var(--ease)}
-.rk-busca:focus-within{border-color:var(--navy-soft);box-shadow:var(--foco);width:300px}
-.rk-busca i{color:var(--t3);font-size:15px}
-.rk-busca input{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:13px;color:var(--t);width:100%;min-width:0;padding:0;height:auto;box-shadow:none;margin:0}
-.rk-busca input::-webkit-search-cancel-button{cursor:pointer}
-.rk-busca kbd{font-family:var(--font-sans);font-size:10.5px;color:var(--t3);border:1px solid var(--border-med);border-radius:4px;padding:0 5px;line-height:16px}
+.rk-busca{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 11px;border:1px solid var(--rk-linha);border-radius:9px;
+  background:#fff;width:240px;box-shadow:var(--rk-sombra);transition:border-color .15s,box-shadow .15s,width .25s var(--rk-ease)}
+.rk-busca:hover{border-color:var(--rk-linha-forte)}
+.rk-busca:focus-within{border-color:var(--rk-azul);box-shadow:0 0 0 3px rgba(47,107,208,.16);width:300px}
+.rk-busca i{color:var(--rk-tx3);font-size:16px}
+.rk-busca input{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:13px;color:var(--rk-tx);width:100%;min-width:0;padding:0;height:auto;box-shadow:none;margin:0}
+.rk-busca kbd{font-family:var(--font-sans);font-size:10.5px;font-weight:600;color:var(--rk-tx3);background:#f3f5f8;border:1px solid var(--rk-linha);border-radius:5px;padding:0 6px;line-height:17px}
 .rk-busca:focus-within kbd{display:none}
-.rk-nova{height:34px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 11px;font-size:13px;border-radius:8px}
-.rk-nova i{font-size:16px}
+.rk-nova{height:36px;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;padding:0 15px 0 12px;font-size:13px;font-weight:600;border-radius:9px;
+  background:var(--navy);box-shadow:0 1px 2px rgba(17,26,43,.2),inset 0 1px 0 rgba(255,255,255,.08);transition:background .15s,transform .15s,box-shadow .15s}
+.rk-nova:hover{background:var(--navy-soft);box-shadow:0 6px 16px -6px rgba(22,36,61,.55)}
+.rk-nova:active{transform:translateY(1px)}
+.rk-nova i{font-size:17px}
 
-/* popovers (menu "⋯" e filtros) */
-.rk-pop-wrap{position:relative;display:inline-flex}
-.rk-pop{position:absolute;top:calc(100% + 6px);z-index:60;background:var(--surface);border:1px solid var(--border-med);border-radius:12px;
-  box-shadow:var(--shadow-pop);display:none}
-.rk-pop.on{display:block;animation:rkPop .14s var(--ease)}
-@keyframes rkPop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.rk-menu{left:0;min-width:248px;padding:6px}
-.rk-menu hr{border:none;border-top:1px solid var(--border);margin:5px 4px}
-.rk-menu-it{width:100%;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:none;border-radius:7px;background:transparent;
-  font-family:var(--font-sans);font-size:13px;color:var(--t);cursor:pointer;text-align:left}
-.rk-menu-it i{font-size:16px;color:var(--t3)}
-.rk-menu-it span{flex:1}
-.rk-menu-it em{font-style:normal;font-size:11.5px;color:var(--t3);font-weight:600}
-.rk-menu-it em.amb{color:var(--amber-hi)}
-.rk-menu-it:hover{background:var(--surface2)}
-.rk-menu-it.on{color:var(--navy);font-weight:600}
+/* ─── menu flutuante (cartão, coluna, "⋯") ─── */
+.rk-menu{position:fixed;z-index:500;min-width:236px;max-width:300px;padding:6px;background:#fff;border:1px solid var(--rk-linha);border-radius:12px;
+  box-shadow:0 18px 40px -12px rgba(17,26,43,.32),0 4px 10px -4px rgba(17,26,43,.1);
+  opacity:0;visibility:hidden;transform:translateY(-4px) scale(.98);transform-origin:top right;transition:opacity .14s,transform .14s var(--rk-ease),visibility 0s .14s}
+.rk-menu.on{opacity:1;visibility:visible;transform:none;transition:opacity .14s,transform .16s var(--rk-ease),visibility 0s}
+.rk-menu hr{border:none;border-top:1px solid #edf0f4;margin:5px 2px}
+.rk-menu-tt{font-size:11px;font-weight:600;color:var(--rk-tx3);padding:6px 10px 3px}
+.rk-menu-it{width:100%;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:none;border-radius:8px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;color:var(--rk-tx);cursor:pointer;text-align:left;transition:background .1s}
+.rk-menu-it>i{font-size:17px;color:var(--rk-tx3);width:18px;text-align:center}
+.rk-menu-it span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-menu-it em{font-style:normal;font-size:11.5px;color:var(--rk-tx3);font-weight:600}
+.rk-menu-it em.amb{color:var(--rk-amb-tx);background:var(--rk-amb-bg);padding:0 6px;border-radius:6px}
+.rk-menu-it:hover:not(:disabled),.rk-menu-it:focus-visible{background:#f1f4f8;outline:none}
+.rk-menu-it:hover>i{color:var(--navy)}
+.rk-menu-it.on{font-weight:600;color:var(--navy)}
+.rk-menu-it:disabled{opacity:.42;cursor:not-allowed}
+.rk-menu-ok{color:var(--rk-azul)!important;font-size:15px!important}
+.rk-menu-it .rk-menu-dot{flex:0 0 10px;width:10px;height:10px;border-radius:3px;background:var(--c);margin:0 4px}
 
 /* ─── barra: indicadores (atalhos) e ferramentas ─── */
-.rk-barra{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:32px}
-.rk-indicadores{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}
+.rk-barra{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:36px}
+.rk-indicadores{display:flex;align-items:center;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
 .rk-indicadores::-webkit-scrollbar{display:none}
-.rk-ind{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:none;border-radius:7px;background:transparent;
-  font-family:var(--font-sans);font-size:12.5px;color:var(--t3);cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
-.rk-ind i{font-size:14px;color:var(--silver-dark)}
-.rk-ind b{font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
-.rk-ind:hover{background:rgba(22,36,61,.05);color:var(--t2)}
-.rk-ind.tem{color:var(--t2)}
-.rk-ind.tem b{color:var(--t)}
-.rk-ind.vermelho.tem i,.rk-ind.vermelho.tem b{color:var(--red)}
-.rk-ind.ambar.tem i,.rk-ind.ambar.tem b,.rk-ind.djen i,.rk-ind.djen b{color:var(--amber-hi)}
-.rk-ind.on{background:var(--navy);color:rgba(244,239,230,.8)}
-.rk-ind.on i,.rk-ind.on b{color:var(--cream)!important}
-.rk-ind+.rk-ind::before{content:'';position:relative;left:-7px;width:1px;height:14px;background:var(--border-med);margin-right:-5px}
-.rk-ind.on::before,.rk-ind.on+.rk-ind::before{opacity:0}
+.rk-ind{--ic:var(--rk-tx3);--ic-bg:#e8ebf0;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 13px 0 5px;border:1px solid var(--rk-linha);border-radius:10px;
+  background:#fff;font-family:var(--font-sans);font-size:12.5px;color:var(--rk-tx2);cursor:pointer;white-space:nowrap;box-shadow:var(--rk-sombra);
+  transition:transform .15s var(--rk-ease),box-shadow .15s,border-color .15s,background .15s}
+.rk-ind.c-vermelho{--ic:var(--rk-verm);--ic-bg:var(--rk-verm-bg)}
+.rk-ind.c-azul{--ic:var(--rk-azul);--ic-bg:var(--rk-azul-bg)}
+.rk-ind.c-roxo{--ic:var(--rk-roxo);--ic-bg:var(--rk-roxo-bg)}
+.rk-ind.c-ambar{--ic:var(--rk-amb);--ic-bg:var(--rk-amb-bg)}
+.rk-ind-ico{width:26px;height:26px;border-radius:7px;background:var(--ic-bg);color:var(--ic);display:inline-flex;align-items:center;justify-content:center;font-size:15px;transition:.15s}
+.rk-ind b{font-size:16px;font-weight:700;color:var(--rk-tx);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rk-ind.tem.c-vermelho b{color:var(--rk-verm-tx)}
+.rk-ind.tem.c-ambar b{color:var(--rk-amb-tx)}
+.rk-ind:hover{transform:translateY(-1px);border-color:var(--rk-linha-forte);box-shadow:var(--rk-sombra-hover)}
+.rk-ind:active{transform:none}
+.rk-ind.zero{background:transparent;box-shadow:none;border-color:transparent;color:var(--rk-tx3)}
+.rk-ind.zero .rk-ind-ico{background:#e4e7ed;color:#9aa3b2}
+.rk-ind.zero b{color:var(--rk-tx3)}
+.rk-ind.zero:hover{background:#fff;border-color:var(--rk-linha)}
+.rk-ind.on{background:var(--navy);border-color:var(--navy);color:rgba(255,255,255,.78);box-shadow:0 6px 16px -8px rgba(22,36,61,.6)}
+.rk-ind.on b{color:#fff!important}
+.rk-ind.on .rk-ind-ico{background:rgba(255,255,255,.14);color:#fff}
+.rk-alerta-djen{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid rgba(194,124,14,.35);
+  background:var(--rk-amb-bg);font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--rk-amb-tx);cursor:pointer;white-space:nowrap;margin-left:4px;transition:.15s}
+.rk-alerta-djen i{font-size:15px}
+.rk-alerta-djen:hover,.rk-alerta-djen.on{background:#fbe8c4;border-color:var(--rk-amb)}
 .rk-ferramentas{margin-left:auto;display:flex;align-items:center;gap:6px}
-.rk-ctl{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;
-  background:var(--surface);font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t2);cursor:pointer;white-space:nowrap;transition:border-color .12s,background .12s}
-.rk-ctl i{font-size:15px;color:var(--t3)}
-.rk-ctl select{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t2);
-  cursor:pointer;padding:0;height:30px;box-shadow:none;margin:0;width:auto;max-width:200px}
-.rk-ctl:hover{border-color:var(--border-hi)}
-.rk-ctl:focus-within{border-color:var(--navy-soft);box-shadow:var(--foco)}
-.rk-ctl.on,.rk-ctl.aberto{border-color:var(--navy-soft);color:var(--navy)}
-.rk-ctl.on i,.rk-ctl.on select{color:var(--navy)}
-.rk-ctl em{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--navy);color:var(--cream);
-  font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.rk-bt-fatais i{color:var(--red)}
-.rk-bt-fatais em{background:var(--surface3);color:var(--t2)}
-.rk-bt-fatais em.vermelho{background:var(--red);color:#fff}
-.rk-bt-fatais.aberto{background:var(--surface3);border-color:var(--border-hi);color:var(--t)}
+.rk-ctl{position:relative;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid var(--rk-linha);border-radius:9px;
+  background:#fff;font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--rk-tx2);cursor:pointer;white-space:nowrap;box-shadow:var(--rk-sombra);transition:border-color .15s,background .15s,color .15s}
+.rk-ctl i{font-size:16px;color:var(--rk-tx3);transition:color .15s}
+.rk-ctl select{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--rk-tx2);
+  cursor:pointer;padding:0;height:32px;box-shadow:none;margin:0;width:auto;max-width:200px}
+.rk-ctl:hover{border-color:var(--rk-linha-forte);color:var(--rk-tx)}
+.rk-ctl:hover i{color:var(--navy)}
+.rk-ctl:focus-within{border-color:var(--rk-azul);box-shadow:0 0 0 3px rgba(47,107,208,.14)}
+.rk-ctl.on{border-color:var(--navy);color:var(--navy);background:#f3f6fb}
+.rk-ctl.on i{color:var(--navy)}
+.rk-ctl.aberto{border-color:var(--navy);box-shadow:0 0 0 3px rgba(22,36,61,.1)}
+.rk-ctl em{font-style:normal;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--navy);color:#fff;
+  font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;animation:rkBadge .3s var(--rk-ease)}
+@keyframes rkBadge{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.rk-bt-fatais i{color:var(--rk-verm)}
+.rk-bt-fatais em{background:#eceff3;color:var(--rk-tx2)}
+.rk-bt-fatais em.vermelho{background:var(--rk-verm);color:#fff}
+.rk-bt-fatais.aberto{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 6px 16px -8px rgba(22,36,61,.6)}
+.rk-bt-fatais.aberto i{color:#ff9b9b}
 
-/* popover de filtros */
-.rk-pop-filtros{right:0;width:440px;padding:16px}
+/* popover de filtros: abre e fecha com transição */
+.rk-pop-wrap{position:relative;display:inline-flex}
+.rk-pop{position:absolute;top:calc(100% + 8px);z-index:60;background:#fff;border:1px solid var(--rk-linha);border-radius:14px;
+  box-shadow:0 22px 48px -16px rgba(17,26,43,.34),0 4px 12px -4px rgba(17,26,43,.1);
+  opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top right;
+  transition:opacity .16s,transform .18s var(--rk-ease),visibility 0s .18s}
+.rk-pop.on{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .18s var(--rk-ease),visibility 0s}
+.rk-pop-filtros{right:0;width:460px;padding:16px 18px}
+.rk-pf-h{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.rk-pf-h b{font-size:14px;font-weight:700;color:var(--rk-tx)}
+.rk-pf-h span{font-size:12px;color:var(--rk-tx3)}
 .rk-pf-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rk-pf-campo{display:flex;flex-direction:column;gap:5px;min-width:0}
-.rk-pf-campo span{font-size:11.5px;font-weight:600;color:var(--t3)}
-.rk-pf-campo select{height:34px;margin:0;padding:0 8px;border:1px solid var(--border-med);border-radius:8px;font-family:var(--font-sans);font-size:13px;
-  color:var(--t);background:var(--surface);box-shadow:none;min-width:0;width:100%}
-.rk-pf-campo.on select{border-color:var(--navy-soft);background:#f3f5f9}
-.rk-pf-chks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
-.rk-pf-chk{display:flex;align-items:center;gap:8px;height:30px;font-size:13px;color:var(--t);cursor:pointer}
-.rk-pf-chk input{width:16px;height:16px;margin:0;accent-color:var(--navy);flex-shrink:0}
-.rk-pf-pe{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
-.rk-pf-pe span{flex:1;font-size:12px;color:var(--t3)}
-.rk-pf-pe b{color:var(--t)}
+.rk-pf-campo:first-child{grid-column:1/-1}
+.rk-pf-campo span{font-size:12px;font-weight:600;color:var(--rk-tx2)}
+.rk-pf-campo select{height:36px;margin:0;padding:0 10px;border:1px solid var(--rk-linha-forte);border-radius:9px;font-family:var(--font-sans);font-size:13px;
+  color:var(--rk-tx);background:#fff;box-shadow:none;min-width:0;width:100%;transition:border-color .15s,background .15s}
+.rk-pf-campo select:focus{outline:none;border-color:var(--rk-azul);box-shadow:0 0 0 3px rgba(47,107,208,.14)}
+.rk-pf-campo.on select{border-color:var(--navy);background:#f3f6fb;font-weight:600}
+.rk-pf-chks{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid #edf0f4}
+.rk-pf-chk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--rk-linha-forte);border-radius:16px;
+  font-size:12.5px;font-weight:500;color:var(--rk-tx2);cursor:pointer;transition:.15s;user-select:none}
+.rk-pf-chk input{position:absolute;opacity:0;pointer-events:none}
+.rk-pf-chk i{font-size:15px;color:var(--rk-tx3)}
+.rk-pf-chk:hover{border-color:var(--navy-soft);color:var(--navy)}
+.rk-pf-chk.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.rk-pf-chk.on i{color:#fff}
+.rk-pf-chk:focus-within{box-shadow:0 0 0 3px rgba(47,107,208,.18)}
+.rk-pf-pe{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid #edf0f4}
+.rk-pf-pe span{flex:1;font-size:12.5px;color:var(--rk-tx3)}
+.rk-pf-pe b{color:var(--rk-tx);font-variant-numeric:tabular-nums}
 
 /* voltar dos painéis secundários */
-.rk-voltar{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 8px;border:none;border-radius:7px;background:transparent;
-  font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t2);cursor:pointer}
-.rk-voltar:hover{background:rgba(22,36,61,.05);color:var(--navy)}
-.rk-voltar-tt{font-size:12.5px;color:var(--t3)}
+.rk-voltar{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 9px;border:1px solid var(--rk-linha);border-radius:9px;background:#fff;
+  font-family:var(--font-sans);font-size:13px;font-weight:600;color:var(--rk-tx2);cursor:pointer;box-shadow:var(--rk-sombra)}
+.rk-voltar:hover{color:var(--navy);border-color:var(--rk-linha-forte)}
+.rk-voltar-tt{font-size:13px;color:var(--rk-tx3)}
 
-/* filtros ativos (só aparecem quando há recorte) */
-.rk-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
-.rk-cont{font-size:12px;color:var(--t3);margin-right:2px}
-.rk-cont b{color:var(--t);font-weight:700}
-.rk-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 6px 0 10px;border-radius:12px;border:1px solid var(--border-med);
-  background:var(--surface);font-family:var(--font-sans);font-size:12px;font-weight:500;color:var(--t2);cursor:pointer}
-.rk-chip i{font-size:12px;color:var(--t3)}
-.rk-chip:hover{border-color:var(--navy-soft);color:var(--navy)}
-.rk-chip:hover i{color:var(--navy)}
-.rk-limpar{height:24px;padding:0 8px;border:none;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--navy-soft);cursor:pointer;border-radius:12px}
-.rk-limpar:hover{background:rgba(22,36,61,.05)}
+/* filtros ativos: sempre visíveis quando restringem a visão */
+.rk-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-2px 0 12px;padding:7px 8px 7px 12px;background:#e6ebf3;border:1px solid #d3dbe8;border-radius:10px;
+  animation:rkDesce .2s var(--rk-ease)}
+@keyframes rkDesce{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.rk-cont{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--rk-tx2);margin-right:4px}
+.rk-cont i{font-size:15px;color:var(--navy)}
+.rk-cont b{color:var(--navy);font-weight:700}
+.rk-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 7px 0 10px;border-radius:13px;border:1px solid #c5cfdf;
+  background:#fff;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--navy);cursor:pointer;transition:.15s}
+.rk-chip i{font-size:13px;color:var(--rk-tx3)}
+.rk-chip:hover{border-color:var(--rk-verm);color:var(--rk-verm-tx);background:var(--rk-verm-bg)}
+.rk-chip:hover i{color:var(--rk-verm)}
+.rk-limpar{margin-left:auto;height:26px;padding:0 10px;border:none;background:transparent;font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--navy);cursor:pointer;border-radius:13px}
+.rk-limpar:hover{background:rgba(22,36,61,.08)}
 
 /* ─── área do quadro: colunas + painel retrátil de prazos fatais ─── */
 .rk-area-quadro{display:flex;gap:14px;height:var(--rk-alt,calc(100vh - 180px));min-height:420px}
-.rk-quadro{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:0 0 8px;align-items:stretch;
-  scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent}
+.rk-quadro{flex:1;min-width:0;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 10px;align-items:stretch;
+  scrollbar-width:thin;scrollbar-color:#c3cad5 transparent}
 .rk-quadro::-webkit-scrollbar{height:10px}
-.rk-quadro::-webkit-scrollbar-thumb{background:var(--border-med);border-radius:6px;border:2px solid var(--canvas)}
-.rk-col{--fundo:#efede8;flex:1 0 272px;max-width:420px;display:flex;flex-direction:column;min-height:0;background:var(--fundo);border:1px solid transparent;
-  border-radius:12px;transition:background .15s,border-color .15s,opacity .15s}
+.rk-quadro::-webkit-scrollbar-thumb{background:#c9d0da;border-radius:6px;border:2px solid var(--rk-fundo)}
+.rk-entra .rk-card,.rk-entra.rk-tab .rk-lin,.rk-entra .rk-lin,.rk-entra .rk-cal-it{animation:rkEntra .26s var(--rk-ease) both}
+@keyframes rkEntra{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* coluna: fundo levemente tingido com a cor da etapa */
+.rk-col{--c:#5b6b82;--fundo:color-mix(in srgb,var(--c) 6%,#f5f6f9);flex:1 0 282px;max-width:400px;display:flex;flex-direction:column;min-height:0;
+  background:var(--fundo);border:1px solid color-mix(in srgb,var(--c) 12%,#e3e7ee);border-radius:14px;position:relative;
+  transition:background .2s,border-color .2s,box-shadow .2s,opacity .2s}
+.rk-col::before{content:'';position:absolute;left:14px;right:14px;top:-1px;height:3px;border-radius:0 0 4px 4px;background:var(--c)}
 .rk-quadro.so-uma .rk-col{max-width:560px}
-.rk-col-h{display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;height:42px;flex-shrink:0}
-.rk-col-dot{width:7px;height:7px;border-radius:50%;background:var(--c);flex-shrink:0;opacity:.8}
-.rk-col-h b{font-size:13px;font-weight:600;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-col-n{font-size:12px;font-weight:500;color:var(--t3);font-variant-numeric:tabular-nums}
-.rk-col-sub{font-size:11px;color:var(--silver-dark)}
-.rk-col-plus{margin-left:auto;width:26px;height:26px;border-radius:7px;border:none;background:transparent;color:var(--t3);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;font-size:16px;opacity:0;transition:opacity .12s}
-.rk-col:hover .rk-col-plus,.rk-col-plus:focus-visible{opacity:1}
-.rk-col-plus:hover{background:rgba(22,36,61,.07);color:var(--navy)}
+.rk-col-h{display:flex;align-items:center;gap:9px;padding:0 8px 0 12px;height:48px;flex-shrink:0}
+.rk-col-ico{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);font-size:16px}
+.rk-col-h b{font-size:13.5px;font-weight:700;color:var(--rk-tx);letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-col-n{min-width:22px;height:20px;padding:0 7px;border-radius:10px;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--c) 13%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);display:inline-flex;align-items:center;justify-content:center}
+.rk-col-acoes{margin-left:auto;display:flex;gap:1px;opacity:.55;transition:opacity .15s}
+.rk-col:hover .rk-col-acoes,.rk-col-acoes:focus-within{opacity:1}
+.rk-col-acoes .rk-btn-ico:hover,.rk-col-acoes .rk-btn-ico.aberto{color:var(--c)}
 /* sombras de rolagem: avisam que há mais cartões acima ou abaixo */
-.rk-col-corpo{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 8px;display:flex;flex-direction:column;gap:8px;
-  scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent;
-  background:linear-gradient(var(--fundo) 30%,rgba(239,237,232,0)) top/100% 24px no-repeat local,
-    linear-gradient(rgba(239,237,232,0),var(--fundo) 70%) bottom/100% 24px no-repeat local,
-    radial-gradient(farthest-side at 50% 0,rgba(16,24,40,.13),rgba(16,24,40,0)) top/100% 8px no-repeat scroll,
-    radial-gradient(farthest-side at 50% 100%,rgba(16,24,40,.13),rgba(16,24,40,0)) bottom/100% 8px no-repeat scroll}
-.rk-col-pe{padding:2px 8px 8px;flex-shrink:0}
-.rk-col-vazia{font-size:12.5px;color:var(--silver-dark);text-align:center;padding:26px 8px}
-.rk-col-add{width:100%;display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:none;border-radius:8px;background:transparent;
-  font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t3);cursor:pointer;text-align:left}
+.rk-col-corpo{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 8px;display:flex;flex-direction:column;gap:8px;
+  scrollbar-width:thin;scrollbar-color:#c3cad5 transparent;
+  background:linear-gradient(var(--fundo) 30%,transparent) top/100% 22px no-repeat local,
+    linear-gradient(transparent,var(--fundo) 70%) bottom/100% 22px no-repeat local,
+    radial-gradient(farthest-side at 50% 0,rgba(17,26,43,.16),transparent) top/100% 8px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%,rgba(17,26,43,.16),transparent) bottom/100% 8px no-repeat scroll}
+.rk-col-pe{padding:2px 10px 10px;flex-shrink:0}
+.rk-col-vazia{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;color:var(--rk-tx3);text-align:center;padding:22px 10px;
+  border:1.5px dashed color-mix(in srgb,var(--c) 22%,#d6dbe3);border-radius:11px}
+.rk-col-vazia i{font-size:20px;color:color-mix(in srgb,var(--c) 55%,#fff)}
+.rk-col-add{width:100%;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border:1px solid transparent;border-radius:10px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--rk-tx3);cursor:pointer;text-align:left;transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
 .rk-col-add i{font-size:15px}
-.rk-col-add:hover{background:rgba(22,36,61,.06);color:var(--navy)}
-.rk-col-mais{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:6px 8px;border:none;border-radius:8px;
-  background:rgba(22,36,61,.05);font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--navy-soft);cursor:pointer;margin-top:4px;text-align:center}
-.rk-col-mais:hover{background:rgba(22,36,61,.10)}
-
+.rk-col-add-ico{width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:transparent;transition:.15s}
+.rk-col-add:hover{background:#fff;color:var(--c);border-color:color-mix(in srgb,var(--c) 30%,#fff);box-shadow:var(--rk-sombra)}
+.rk-col-add:hover .rk-col-add-ico{background:var(--c);color:#fff}
+.rk-col-mais{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 8px;border:none;border-radius:9px;
+  background:rgba(17,26,43,.05);font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--navy-soft);cursor:pointer;margin-top:4px;text-align:center;transition:background .15s}
+.rk-col-mais:hover{background:rgba(17,26,43,.1)}
+.rk-soltar{display:none}
+/* coluna recolhida: faixa vertical que continua recebendo cartões */
+.rk-col.recolhida{flex:0 0 52px;max-width:52px}
+.rk-col.recolhida::before{left:10px;right:10px}
+.rk-col-faixa{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;border:none;background:transparent;cursor:pointer;border-radius:14px;color:var(--rk-tx2);transition:background .15s}
+.rk-col-faixa:hover{background:color-mix(in srgb,var(--c) 10%,#fff)}
+.rk-col-vert{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--font-sans);font-size:13px;font-weight:700;color:var(--rk-tx);letter-spacing:.01em}
+.rk-col-exp{margin-top:auto;font-size:15px;color:var(--rk-tx3);transition:transform .15s}
+.rk-col-faixa:hover .rk-col-exp{transform:translateX(2px);color:var(--c)}
+.rk-col.pulso{animation:rkPulso .7s var(--rk-ease)}
+@keyframes rkPulso{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 /* criação direto na coluna */
-.rk-add{background:var(--surface);border:1px solid var(--navy-soft);border-radius:10px;padding:8px;box-shadow:var(--foco)}
-.rk-add textarea{width:100%;border:none;outline:none;resize:none;font-family:var(--font-sans);font-size:13.5px;color:var(--t);background:transparent;padding:2px;min-height:40px;box-shadow:none;margin:0}
-.rk-add-bt{display:flex;align-items:center;gap:6px;margin-top:4px}
-.rk-add-bt span{margin-left:auto;font-size:11px;color:var(--t3)}
-.rk-b1,.rk-b0{height:28px;padding:0 12px;border-radius:7px;font-family:var(--font-sans);font-size:12px;font-weight:600;cursor:pointer}
-.rk-b1{border:1px solid var(--navy);background:var(--navy);color:var(--cream)}
-.rk-b1:hover{background:var(--navy-deep)}
-.rk-b0{border:1px solid var(--border-med);background:var(--surface);color:var(--t2)}
-.rk-b0:hover{border-color:var(--navy-soft);color:var(--navy)}
+.rk-add{background:#fff;border:1px solid var(--c);border-radius:11px;padding:9px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 16%,transparent);animation:rkDesce .18s var(--rk-ease)}
+.rk-add textarea{width:100%;border:none;outline:none;resize:none;font-family:var(--font-sans);font-size:14px;font-weight:500;color:var(--rk-tx);background:transparent;padding:2px;min-height:42px;box-shadow:none;margin:0}
+.rk-add-bt{display:flex;align-items:center;gap:6px;margin-top:6px}
+.rk-add-bt span{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--rk-tx3)}
+/* arrastar e soltar: a coluna-alvo ganha a cor da etapa */
+body.rk-arrastando .rk-col:not(.origem):not(.bloqueada){border-style:dashed}
+.rk-col.alvo{--fundo:color-mix(in srgb,var(--c) 14%,#fff);border-color:var(--c)!important;border-style:solid!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent),0 12px 28px -14px color-mix(in srgb,var(--c) 70%,transparent)}
+.rk-col.alvo .rk-soltar{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1.5px dashed var(--c);border-radius:10px;
+  color:var(--c);font-size:12.5px;font-weight:600;background:rgba(255,255,255,.6);order:-1;animation:rkDesce .15s var(--rk-ease)}
+.rk-col.bloqueada{opacity:.4;filter:saturate(.4)}
+.rk-col.alvo.recolhida .rk-col-faixa{background:color-mix(in srgb,var(--c) 14%,#fff)}
+.rk-card.arrastando{opacity:.4;transform:rotate(1.5deg) scale(.98);box-shadow:none!important}
+body.rk-arrastando .rk-rap{display:none}
 
-/* arrastar e soltar */
-body.rk-arrastando .rk-col{border-color:var(--border-med)}
-.rk-col.alvo{--fundo:#e7ebf1;border-color:var(--navy-soft);border-style:dashed}
-.rk-col.bloqueada{opacity:.45}
-.rk-card.arrastando{opacity:.35}
+/* ─── esqueleto de carregamento ─── */
+.rk-col.esq{flex:1 0 282px}
+.rk-esq-l,.rk-esq-card span{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#e3e7ee 25%,#eef1f5 45%,#e3e7ee 65%);background-size:300% 100%;animation:rkBrilho 1.3s infinite linear}
+.rk-esq-card{background:#fff;border:1px solid #e5e8ee;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.rk-esq-card span:nth-child(1){width:82%}
+.rk-esq-card span:nth-child(2){width:46%;height:10px}
+.rk-esq-card span:nth-child(3){width:34%;height:18px;margin-top:6px}
+@keyframes rkBrilho{from{background-position:100% 0}to{background-position:-100% 0}}
 
 /* ─── cartão ─── */
-.rk-card{position:relative;background:var(--surface);border:1px solid rgba(16,24,40,.07);border-radius:10px;padding:11px 12px 10px;
-  box-shadow:0 1px 2px rgba(16,24,40,.05);cursor:pointer;transition:box-shadow .15s,border-color .15s;flex-shrink:0;outline:none}
-.rk-card:hover{box-shadow:0 4px 14px -4px rgba(16,24,40,.14),0 1px 2px rgba(16,24,40,.04);border-color:rgba(16,24,40,.11)}
-.rk-card:focus-visible{box-shadow:var(--foco);border-color:var(--navy-soft)}
-.rk-card.sel{border-color:var(--navy-soft);box-shadow:0 0 0 1px var(--navy-soft),0 4px 14px -4px rgba(16,24,40,.14)}
-.rk-card.saindo{opacity:0;transform:scale(.97);transition:.18s}
+.rk-card{position:relative;background:#fff;border:1px solid #e1e5ec;border-radius:12px;padding:12px 13px 11px 14px;
+  box-shadow:var(--rk-sombra);cursor:pointer;flex-shrink:0;outline:none;
+  transition:transform .18s var(--rk-ease),box-shadow .18s var(--rk-ease),border-color .18s}
+/* faixa lateral: só quando a situação pede atenção */
+.rk-card::before{content:'';position:absolute;left:-1px;top:10px;bottom:10px;width:3.5px;border-radius:0 3px 3px 0;background:transparent;transition:top .18s,bottom .18s}
+.rk-card.f-vermelha::before{background:var(--rk-verm)}
+.rk-card.f-fatal::before{background:var(--navy)}
+.rk-card.f-urgente::before{background:#e0662d}
+.rk-card:hover{transform:translateY(-2px);box-shadow:var(--rk-sombra-hover);border-color:#d3d9e2}
+.rk-card:hover::before{top:0;bottom:0;border-radius:12px 0 0 12px}
+.rk-card:active{transform:translateY(0)}
+.rk-card:focus-visible{border-color:var(--rk-azul);box-shadow:0 0 0 3px rgba(47,107,208,.22)}
+.rk-card.sel{border-color:var(--navy);box-shadow:0 0 0 1.5px var(--navy),var(--rk-sombra-hover)}
 .rk-card[draggable="true"]{cursor:grab}
 .rk-card[draggable="true"]:active{cursor:grabbing}
-.rk-card.feita{background:transparent;box-shadow:none;border-color:rgba(16,24,40,.08)}
-.rk-card.feita .rk-tit{color:var(--t3);font-weight:500}
-.rk-tit{font-family:var(--font-sans);font-size:13.5px;font-weight:600;line-height:1.38;color:var(--t);margin:0;padding-right:22px;
+.rk-card.feita{background:rgba(255,255,255,.6);box-shadow:none}
+.rk-card.feita .rk-tit{color:var(--rk-tx3);font-weight:500;text-decoration:line-through;text-decoration-color:rgba(124,134,152,.5)}
+.rk-topo-cartao{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+.rk-tit{font-family:var(--font-sans);font-size:14px;font-weight:600;line-height:1.4;color:var(--rk-tx);margin:0;letter-spacing:-.005em;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.rk-sub{margin-top:3px;font-size:12.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-card-pe{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:22px}
+.rk-sub{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12.5px;color:var(--rk-tx3);min-width:0}
+.rk-sub i{font-size:13px;flex-shrink:0;opacity:.8}
+.rk-sub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-prog{display:flex;align-items:center;gap:8px;margin-top:9px}
+.rk-prog-trilho{flex:1;height:5px;border-radius:3px;background:#e9edf2;overflow:hidden}
+.rk-prog-trilho span{display:block;height:100%;border-radius:3px;background:var(--rk-azul);transition:width .3s var(--rk-ease)}
+.rk-prog.ok .rk-prog-trilho span{background:var(--rk-verde)}
+.rk-prog small{font-size:11.5px;font-weight:600;color:var(--rk-tx3);font-variant-numeric:tabular-nums}
+.rk-card-pe{display:flex;align-items:center;gap:8px;margin-top:11px;min-height:24px}
 .rk-pzs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1}
-/* data principal: cor só quando o prazo pede atenção */
-.rk-pz{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;
-  color:var(--t2);background:var(--surface3);font-variant-numeric:tabular-nums}
-.rk-pz i{font-size:12.5px;color:var(--t3)}
-.rk-pz.u-semana,.rk-pz.u-amanha{color:var(--amber-hi);background:var(--amber-bg)}
-.rk-pz.u-semana i,.rk-pz.u-amanha i{color:var(--amber)}
-.rk-pz.u-atrasado,.rk-pz.u-hoje{color:var(--red-hi);background:var(--red-bg);font-weight:600}
-.rk-pz.u-atrasado i,.rk-pz.u-hoje i{color:var(--red)}
-.rk-pz.fatal{font-weight:600}
-.rk-pz.fatal i{color:var(--red)}
-.rk-pz.fatal.u-atrasado,.rk-pz.fatal.u-hoje{background:var(--red);color:#fff}
+/* etiqueta de prazo: cor só quando o prazo pede atenção */
+.rk-pz{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;
+  color:var(--rk-tx2);background:#eff2f6;font-variant-numeric:tabular-nums}
+.rk-pz i{font-size:13.5px;color:var(--rk-tx3)}
+.rk-pz.u-semana,.rk-pz.u-amanha{color:var(--rk-amb-tx);background:var(--rk-amb-bg)}
+.rk-pz.u-semana i,.rk-pz.u-amanha i{color:var(--rk-amb)}
+.rk-pz.u-atrasado,.rk-pz.u-hoje{color:var(--rk-verm-tx);background:var(--rk-verm-bg)}
+.rk-pz.u-atrasado i,.rk-pz.u-hoje i{color:var(--rk-verm)}
+.rk-pz.fatal{color:var(--navy);background:#e8edf5}
+.rk-pz.fatal i{color:var(--rk-verm)}
+.rk-pz.fatal.u-semana,.rk-pz.fatal.u-amanha{color:var(--rk-amb-tx);background:var(--rk-amb-bg)}
+.rk-pz.fatal.u-atrasado,.rk-pz.fatal.u-hoje{background:var(--rk-verm);color:#fff;box-shadow:0 2px 6px -2px rgba(209,67,67,.6)}
 .rk-pz.fatal.u-atrasado i,.rk-pz.fatal.u-hoje i{color:#fff}
-.rk-pz.vazio{background:transparent;padding:0;color:var(--silver-dark);font-size:12px}
-.rk-pz.ok{background:transparent;padding:0;color:var(--green-hi)}
-.rk-pz.ok i{color:var(--green)}
-.rk-pz-sec{font-size:11.5px;color:var(--t3);white-space:nowrap}
-.rk-pz-sec.atr{color:var(--red-hi)}
-.rk-sinais{display:flex;align-items:center;gap:8px;color:var(--silver-dark);flex-shrink:0}
-.rk-sinais>i{font-size:14px}
-.rk-sn{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums}
-.rk-sn i{font-size:14px}
-.s-verm{color:var(--red)}
-.s-amb{color:var(--amber)}
-.s-verde{color:var(--green)}
-.s-azul{color:var(--blue)}
-.rk-av{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;letter-spacing:.02em}
+.rk-pz.vazio{background:transparent;padding:0;color:#9aa3b2;font-weight:500}
+.rk-pz.vazio i{color:#b2b9c5}
+.rk-pz.ok{background:var(--rk-verde-bg);color:var(--rk-verde-tx)}
+.rk-pz.ok i{color:var(--rk-verde)}
+.rk-pz-sec{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--rk-tx3);white-space:nowrap}
+.rk-pz-sec i{font-size:12.5px}
+.rk-pz-sec.atr{color:var(--rk-verm-tx);font-weight:600}
+.rk-sinais{display:flex;align-items:center;gap:7px;color:#9aa3b2;flex-shrink:0}
+.rk-sinais>i{font-size:15px}
+.rk-sn{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.rk-sn i{font-size:15px}
+.s-verm{color:var(--rk-verm)}.s-amb{color:var(--rk-amb)}.s-verde{color:var(--rk-verde)}.s-azul{color:var(--rk-azul)}.s-roxo{color:var(--rk-roxo)}
+.rk-av{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex-shrink:0;
+  letter-spacing:.02em;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(17,26,43,.06)}
 .rk-av i{font-size:13px}
-.rk-av.vazio{background:transparent!important;border:1px dashed var(--silver);color:var(--silver-dark)!important}
-.rk-av.mini{width:19px;height:19px;font-size:8.5px}
-/* concluir: aparece ao passar o mouse (sempre visível no toque) */
-.rk-ck{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border-hi);background:var(--surface);color:transparent;
-  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.12s;padding:0;opacity:0}
-.rk-ck i{font-size:12px}
-.rk-card:hover .rk-ck,.rk-card:focus-within .rk-ck,.rk-ck.on{opacity:1}
-.rk-ck:hover{border-color:var(--green);background:var(--green-bg);color:var(--green-hi)}
-.rk-ck.on{border-color:var(--green);background:var(--green);color:#fff}
-.rk-ck.on:hover{background:var(--surface);color:var(--t2);border-color:var(--border-hi)}
-@media (hover:none){.rk-ck{opacity:1;color:var(--t3)}}
-.rk-lin .rk-ck{position:static;opacity:1;margin-left:4px}
-.rk-lin:hover .rk-ck{color:var(--t3)}
+.rk-av.vazio{background:#fff!important;border:1.5px dashed #b6bfcc;color:#8a94a5!important;box-shadow:none}
+.rk-av.mini{width:20px;height:20px;font-size:8.5px;box-shadow:none}
+/* prioridade e papel: rótulos pequenos, sem caixa alta */
+.rk-prio{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 8px 0 6px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.rk-prio i{font-size:12.5px}
+.rk-prio.p-urgente{background:var(--rk-verm-bg);color:var(--rk-verm-tx)}
+.rk-prio.p-alta{background:var(--rk-amb-bg);color:var(--rk-amb-tx)}
+.rk-prio.p-baixa{background:#eff2f6;color:var(--rk-tx3)}
+.rk-papel{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 8px 0 6px;border-radius:6px;font-size:11.5px;font-weight:600;
+  background:var(--rk-roxo-bg);color:var(--rk-roxo-tx);white-space:nowrap}
+.rk-papel i{font-size:13px}
+.rk-papel.agora{background:var(--rk-roxo);color:#fff}
+/* ações rápidas no hover */
+.rk-rap{position:absolute;top:8px;right:8px;display:flex;gap:1px;padding:2px;background:#fff;border:1px solid #e1e5ec;border-radius:9px;
+  box-shadow:0 6px 16px -6px rgba(17,26,43,.25);opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .15s,transform .15s var(--rk-ease);z-index:2}
+.rk-card:hover .rk-rap,.rk-card:focus-within .rk-rap{opacity:1;transform:none;pointer-events:auto}
+.rk-rap button{width:28px;height:28px;border-radius:7px;border:none;background:transparent;color:var(--rk-tx3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:16px;transition:.12s}
+.rk-rap button:hover,.rk-rap button.aberto{background:#f1f4f8;color:var(--navy)}
+.rk-rap .rk-rap-ok:hover{background:var(--rk-verde-bg);color:var(--rk-verde)}
+.rk-rap .rk-rap-ok.on{color:var(--rk-verde)}
+@media (hover:none){.rk-rap{opacity:1;transform:none;pointer-events:auto;box-shadow:none;border-color:transparent;background:transparent}.rk-rap button:not(:last-child){display:none}}
+/* concluir: confirmação no próprio cartão */
+.rk-card.concluindo{border-color:var(--rk-verde);box-shadow:0 0 0 3px rgba(46,138,74,.18);animation:rkConclui .42s var(--rk-ease) forwards}
+.rk-card.concluindo .rk-rap{opacity:1}
+.rk-card.concluindo .rk-rap-ok{background:var(--rk-verde);color:#fff;animation:rkPop .3s var(--rk-ease)}
+.rk-card.concluindo .rk-tit{text-decoration:line-through;text-decoration-color:var(--rk-verde);color:var(--rk-tx3)}
+@keyframes rkConclui{0%{transform:none}35%{transform:scale(1.015)}100%{transform:scale(.985);opacity:.65}}
+@keyframes rkPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:none}}
+.rk-lin .rk-ck{margin-left:4px}
 
 /* selos ainda usados na lista e no painel da tarefa */
-.rk-cat{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
-.rk-cat::before{content:'';width:7px;height:7px;border-radius:2px;background:var(--c);flex-shrink:0}
-.rk-prio{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap}
-.rk-prio.p-urgente{background:var(--red-bg);color:var(--red-hi)}
-.rk-prio.p-alta{background:var(--amber-bg);color:var(--amber-hi)}
-.rk-prio.p-baixa{background:var(--surface3);color:var(--t3)}
-.rk-selo-fatal{font-size:11px;font-weight:600;color:var(--red-hi);background:var(--red-bg);padding:1px 7px;border-radius:5px}
-.rk-mini{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--t3);white-space:nowrap}
+.rk-ck{width:24px;height:24px;border-radius:50%;border:1.5px solid #c3cad5;background:#fff;color:transparent;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s;padding:0}
+.rk-ck i{font-size:13px}
+.rk-lin:hover .rk-ck{color:var(--rk-tx3)}
+.rk-ck:hover{border-color:var(--rk-verde);background:var(--rk-verde-bg);color:var(--rk-verde)!important}
+.rk-ck.on{border-color:var(--rk-verde);background:var(--rk-verde);color:#fff}
+.rk-cat{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--rk-tx2);white-space:nowrap}
+.rk-cat::before{content:'';width:8px;height:8px;border-radius:3px;background:var(--c);flex-shrink:0}
+.rk-selo-fatal{font-size:11.5px;font-weight:600;color:var(--rk-verm-tx);background:var(--rk-verm-bg);padding:1px 8px;border-radius:6px}
+.rk-mini{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--rk-tx3);white-space:nowrap}
 .rk-mini i{font-size:13px}
-.rk-data{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;
-  background:var(--surface3);color:var(--t2);font-variant-numeric:tabular-nums}
-.rk-data i{font-size:12.5px;color:var(--red)}
-.rk-data.u-amanha,.rk-data.u-semana{background:var(--amber-bg);color:var(--amber-hi)}
-.rk-data.u-atrasado,.rk-data.u-hoje{background:var(--red-bg);color:var(--red-hi);font-weight:600}
-.rk-data.fatal{font-weight:600}
-.rk-data.fatal.u-atrasado,.rk-data.fatal.u-hoje{background:var(--red);color:#fff}
+.rk-data{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;
+  background:#eff2f6;color:var(--rk-tx2);font-variant-numeric:tabular-nums}
+.rk-data i{font-size:13px;color:var(--rk-verm)}
+.rk-data.u-amanha,.rk-data.u-semana{background:var(--rk-amb-bg);color:var(--rk-amb-tx)}
+.rk-data.u-atrasado,.rk-data.u-hoje{background:var(--rk-verm-bg);color:var(--rk-verm-tx)}
+.rk-data.fatal.u-atrasado,.rk-data.fatal.u-hoje{background:var(--rk-verm);color:#fff}
 .rk-data.fatal.u-atrasado i,.rk-data.fatal.u-hoje i{color:#fff}
 
 /* ─── painel retrátil: prazos fatais ─── */
-.rk-lateral{display:none;flex:0 0 312px;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);
-  border-radius:12px;box-shadow:var(--shadow-card);overflow:hidden}
-.rk-lateral.on{display:flex;animation:rkLat .2s var(--ease)}
-@keyframes rkLat{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
-.rk-lat-h{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);flex-shrink:0}
-.rk-lat-h b{font-size:13.5px;font-weight:600;color:var(--t)}
-.rk-lat-h span{font-size:12px;color:var(--t3);flex:1}
-.rk-lat-corpo{flex:1;min-height:0;overflow-y:auto;padding:4px 8px 12px;scrollbar-width:thin}
-.rk-fg{margin-top:8px}
-.rk-fg-h{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;font-weight:600;color:var(--t3)}
-.rk-fg-h em{font-style:normal;margin-left:auto;font-weight:500}
-.rk-fg-h.g-atrasado{color:var(--red-hi)}
-.rk-fi{width:100%;display:flex;align-items:flex-start;gap:11px;padding:8px;border:none;border-radius:9px;background:transparent;cursor:pointer;
-  text-align:left;font-family:var(--font-sans);transition:background .12s}
-.rk-fi:hover{background:var(--surface2)}
-.rk-fi.sel{background:#f0f3f7}
-.rk-fi-d{flex:0 0 38px;height:40px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:var(--surface3);color:var(--t2);line-height:1}
-.rk-fi-d b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.rk-fi-d small{font-size:10px;font-weight:600;margin-top:2px;color:inherit;opacity:.8}
-.rk-fi.u-atrasado .rk-fi-d,.rk-fi.u-hoje .rk-fi-d{background:var(--red);color:#fff}
-.rk-fi.u-amanha .rk-fi-d,.rk-fi.u-semana .rk-fi-d{background:var(--amber-bg);color:var(--amber-hi)}
+.rk-lateral{display:none;flex:0 0 340px;flex-direction:column;min-height:0;background:#fff;border:1px solid var(--rk-linha);
+  border-radius:14px;box-shadow:0 12px 32px -16px rgba(17,26,43,.28);overflow:hidden}
+.rk-lateral.on{display:flex;animation:rkLat .26s var(--rk-ease)}
+@keyframes rkLat{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.rk-lat-h{display:flex;align-items:center;gap:10px;padding:12px 10px 12px 14px;border-bottom:1px solid #edf0f4;flex-shrink:0;background:linear-gradient(#fff,#fafbfc)}
+.rk-lat-h>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.rk-lat-h b{font-size:14.5px;font-weight:700;color:var(--rk-tx)}
+.rk-lat-h span{font-size:12px;color:var(--rk-tx3)}
+.rk-lat-ico{width:32px;height:32px;border-radius:9px;background:var(--rk-verm-bg);color:var(--rk-verm);display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.rk-lat-corpo{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 14px;scrollbar-width:thin}
+.rk-fg{margin-top:6px;--g:var(--rk-tx3);--g-bg:#eef1f5}
+.rk-fg.g-vermelho{--g:var(--rk-verm);--g-bg:var(--rk-verm-bg)}
+.rk-fg.g-ambar{--g:var(--rk-amb);--g-bg:var(--rk-amb-bg)}
+.rk-fg-h{position:sticky;top:-8px;z-index:1;display:flex;align-items:center;gap:7px;padding:8px 10px;margin:0 -2px 4px;border-radius:8px;
+  font-size:12.5px;font-weight:700;color:var(--g);background:var(--g-bg)}
+.rk-fg-h i{font-size:15px}
+.rk-fg-h em{font-style:normal;margin-left:auto;min-width:20px;height:19px;padding:0 6px;border-radius:10px;background:#fff;font-size:11.5px;display:inline-flex;align-items:center;justify-content:center}
+.rk-fi{width:100%;display:flex;align-items:flex-start;gap:12px;padding:10px 8px;border:none;border-radius:10px;background:transparent;cursor:pointer;
+  text-align:left;font-family:var(--font-sans);transition:background .15s,transform .15s}
+.rk-fi+.rk-fi{border-top:1px solid #f1f3f6}
+.rk-fi:hover{background:#f5f7fa}
+.rk-fi.sel{background:#eef2f8;box-shadow:inset 3px 0 0 var(--navy)}
+.rk-fi-d{flex:0 0 46px;height:54px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#f0f3f7;color:var(--rk-tx2);line-height:1.05;border:1px solid #e3e7ee}
+.rk-fi-d b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--rk-tx)}
+.rk-fi-d small{font-size:10px;font-weight:600;color:inherit;opacity:.8}
+.rk-fi.u-atrasado .rk-fi-d,.rk-fi.u-hoje .rk-fi-d{background:var(--rk-verm);border-color:var(--rk-verm);color:#fff}
+.rk-fi.u-atrasado .rk-fi-d b,.rk-fi.u-hoje .rk-fi-d b{color:#fff}
+.rk-fi.u-amanha .rk-fi-d,.rk-fi.u-semana .rk-fi-d{background:var(--rk-amb-bg);border-color:#f2dcb0;color:var(--rk-amb-tx)}
+.rk-fi.u-amanha .rk-fi-d b,.rk-fi.u-semana .rk-fi-d b{color:var(--rk-amb-tx)}
 .rk-fi-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.rk-fi-tx b{font-size:13px;font-weight:600;color:var(--t);line-height:1.32;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rk-fi-tx>span{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-fi.u-atrasado .rk-fi-q,.rk-fi.u-hoje .rk-fi-q{color:var(--red-hi);font-weight:600}
-.rk-fi.u-amanha .rk-fi-q{color:var(--amber-hi);font-weight:600}
-.rk-f-vazio{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:34px 18px;font-size:12.5px;color:var(--t3)}
-.rk-f-vazio i{font-size:24px;color:var(--green)}
-.rk-ico{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--t3);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
-.rk-ico:hover{background:var(--surface3);color:var(--navy)}
+.rk-fi-tx>b{font-size:13.5px;font-weight:600;color:var(--rk-tx);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-fi-cli{font-size:12.5px;color:var(--rk-tx2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-fi-cli i{color:var(--rk-tx3)}
+.rk-fi-proc{font-family:var(--font-mono);font-size:11px;color:var(--rk-tx3);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-fi-pe{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;color:var(--rk-tx2)}
+.rk-fi-q{margin-left:auto;font-weight:600;color:var(--rk-tx3);white-space:nowrap}
+.rk-fi.u-atrasado .rk-fi-q,.rk-fi.u-hoje .rk-fi-q{color:var(--rk-verm-tx)}
+.rk-fi.u-amanha .rk-fi-q,.rk-fi.u-semana .rk-fi-q{color:var(--rk-amb-tx)}
+.rk-f-vazio{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:40px 20px;font-size:12.5px;color:var(--rk-tx3)}
+.rk-f-vazio b{color:var(--rk-tx);font-size:13.5px}
+.rk-f-vazio i{font-size:30px;color:var(--rk-verde);margin-bottom:4px}
 
 /* ─── indicador discreto de cópia offline (cabeçalho global) ─── */
 .faixa-offline.on{display:none}
@@ -2453,17 +2606,17 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 /* ─── painel da tarefa (gaveta) ─── */
 .rk-veu{display:none}
 .rk-gaveta{position:fixed;top:0;right:0;bottom:0;width:min(500px,100vw);z-index:350;background:var(--surface);
-  border-left:1px solid var(--border);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;
+  border-left:1px solid #e5e9ef;box-shadow:var(--shadow-pop);display:flex;flex-direction:column;
   transform:translateX(104%);transition:transform .24s var(--ease);visibility:hidden}
 .rk-gaveta.on{transform:none;visibility:visible}
-.rk-g-topo{display:flex;align-items:center;gap:4px;padding:12px 12px 10px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.rk-g-topo{display:flex;align-items:center;gap:4px;padding:12px 12px 10px 20px;border-bottom:1px solid #e5e9ef;flex-shrink:0}
 .rk-g-topo-l{flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .rk-g-corpo{flex:1;overflow-y:auto;padding:14px 20px 40px}
 .rk-g-titulo{width:100%;border:1px solid transparent;border-radius:8px;padding:6px 8px;margin:0 -8px 8px;width:calc(100% + 16px);
   font-family:var(--font-serif);font-size:21px;font-weight:600;line-height:1.3;color:var(--navy);resize:none;overflow:hidden;background:transparent;box-shadow:none;field-sizing:content;min-height:40px}
-.rk-g-titulo:hover{border-color:var(--border)}
+.rk-g-titulo:hover{border-color:#e5e9ef}
 .rk-g-titulo:focus{outline:none;border-color:var(--navy-soft);box-shadow:var(--foco);background:var(--surface)}
-.rk-g-etapas{display:flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--surface3);border-radius:9px;margin-bottom:12px}
+.rk-g-etapas{display:flex;flex-wrap:wrap;gap:4px;padding:3px;background:#eef1f5;border-radius:9px;margin-bottom:12px}
 .rk-g-etapas button{flex:1 1 auto;height:30px;padding:0 9px;border:none;border-radius:7px;background:transparent;font-family:var(--font-sans);
   font-size:11.5px;font-weight:600;color:var(--t2);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .rk-g-etapas button::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c);opacity:.55}
@@ -2486,9 +2639,9 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-b1:hover{background:var(--navy-deep)}
 .rk-g-b1.verde{background:var(--green);border-color:var(--green)}
 .rk-g-b1.verde:hover{background:var(--green-hi)}
-.rk-g-b2{border:1px solid var(--border-med);background:var(--surface);color:var(--t2)}
+.rk-g-b2{border:1px solid #d5dbe4;background:var(--surface);color:var(--t2)}
 .rk-g-b2:hover:not(:disabled){border-color:var(--navy-soft);color:var(--navy)}
-.rk-g-b2:disabled{cursor:not-allowed;flex:1;color:var(--t3);background:var(--surface2)}
+.rk-g-b2:disabled{cursor:not-allowed;flex:1;color:var(--t3);background:#f6f7f9}
 .rk-g-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:10px}
 .rk-g-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .rk-g-campo.larga{grid-column:1/-1}
@@ -2498,7 +2651,7 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-campo label em.u-atrasado,.rk-g-campo label em.u-hoje{background:var(--u-red-bg);color:var(--u-red-tx)}
 .rk-g-campo label em.u-amanha{background:var(--u-ora-bg);color:var(--u-ora-tx)}
 .rk-g-campo label em.u-semana{background:var(--u-yel-bg);color:var(--u-yel-tx)}
-.rk-g-campo select,.rk-g-campo input{width:100%;height:36px;padding:0 10px;border:1px solid var(--border-med);border-radius:8px;background:var(--surface);
+.rk-g-campo select,.rk-g-campo input{width:100%;height:36px;padding:0 10px;border:1px solid #d5dbe4;border-radius:8px;background:var(--surface);
   font-family:var(--font-sans);font-size:13px;color:var(--t);min-width:0;box-shadow:none;margin:0}
 .rk-g-campo select:hover,.rk-g-campo input:hover{border-color:var(--border-hi)}
 .rk-g-campo select:focus,.rk-g-campo input:focus{outline:none;border-color:var(--navy-soft);box-shadow:var(--foco)}
@@ -2508,19 +2661,19 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-campo.data.u-semana input{background:var(--u-yel-bg)}
 .rk-g-lnk{display:flex;gap:6px}
 .rk-g-lnk select{flex:1}
-.rk-g-link{width:36px;height:36px;flex-shrink:0;border:1px solid var(--border-med);border-radius:8px;background:var(--surface);color:var(--t3);cursor:pointer;font-size:15px}
+.rk-g-link{width:36px;height:36px;flex-shrink:0;border:1px solid #d5dbe4;border-radius:8px;background:var(--surface);color:var(--t3);cursor:pointer;font-size:15px}
 .rk-g-link:hover{border-color:var(--navy-soft);color:var(--navy)}
-.rk-g-dica{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--t2);background:var(--surface2);border-radius:8px;padding:7px 10px;margin-bottom:10px}
+.rk-g-dica{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--t2);background:#f6f7f9;border-radius:8px;padding:7px 10px;margin-bottom:10px}
 .rk-g-dica i{color:var(--amber);font-size:15px}
 .rk-g-dica button{border:none;background:transparent;color:var(--blue);font-weight:700;font-family:var(--font-sans);font-size:12px;cursor:pointer;padding:0;text-decoration:underline}
 .rk-g-dica.vermelho{background:var(--u-red-bg);color:var(--u-red-tx)}
 .rk-g-dica.vermelho i{color:var(--u-red)}
 .rk-g-adiar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .rk-g-adiar span{font-size:11.5px;color:var(--t3);font-weight:600;margin-right:2px}
-.rk-g-adiar button{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border-med);background:var(--surface);
+.rk-g-adiar button{height:28px;padding:0 10px;border-radius:7px;border:1px solid #d5dbe4;background:var(--surface);
   font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--t2);cursor:pointer}
 .rk-g-adiar button:hover{border-color:var(--navy-soft);color:var(--navy)}
-.rk-g-sec{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}
+.rk-g-sec{border-top:1px solid #e5e9ef;padding-top:14px;margin-top:14px}
 .rk-g-sec.ag{border:1px solid rgba(169,116,27,.28);background:var(--amber-bg);border-radius:10px;padding:10px 12px;margin:0 0 12px}
 .rk-g-sec.ag input{width:100%;height:34px;margin-top:6px;padding:0 10px;border:1px solid rgba(169,116,27,.35);border-radius:8px;font-family:var(--font-sans);font-size:13px;background:var(--surface);box-shadow:none}
 .rk-g-k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--t);margin-bottom:8px;flex-wrap:wrap}
@@ -2528,13 +2681,13 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-k span{font-weight:500;color:var(--t3)}
 .rk-g-sec.ag .rk-g-k,.rk-g-sec.ag .rk-g-k i{color:var(--amber-hi);margin-bottom:0}
 .rk-g-mini{margin-left:auto;border:none;background:transparent;color:var(--blue);font-family:var(--font-sans);font-size:11.5px;font-weight:600;cursor:pointer;padding:0}
-.rk-g-desc{width:100%;min-height:84px;padding:9px 11px;border:1px solid var(--border-med);border-radius:9px;font-family:var(--font-sans);font-size:13px;
+.rk-g-desc{width:100%;min-height:84px;padding:9px 11px;border:1px solid #d5dbe4;border-radius:9px;font-family:var(--font-sans);font-size:13px;
   line-height:1.5;color:var(--t);resize:vertical;background:var(--surface);box-shadow:none;margin:0}
 .rk-g-desc:focus{outline:none;border-color:var(--navy-soft);box-shadow:var(--foco)}
-.rk-g-barra{height:5px;border-radius:3px;background:var(--surface3);overflow:hidden;margin-bottom:8px}
+.rk-g-barra{height:5px;border-radius:3px;background:#eef1f5;overflow:hidden;margin-bottom:8px}
 .rk-g-barra span{display:block;height:100%;background:var(--green);border-radius:3px;transition:width .2s}
 .rk-g-ck{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:7px;font-size:13px;color:var(--t)}
-.rk-g-ck:hover{background:var(--surface2)}
+.rk-g-ck:hover{background:#f6f7f9}
 .rk-g-ck>span{flex:1;cursor:pointer;line-height:1.35}
 .rk-g-ck.feita>span{color:var(--t3);text-decoration:line-through}
 .rk-g-ckb{width:19px;height:19px;border-radius:5px;border:1.5px solid var(--border-hi);background:var(--surface);color:transparent;cursor:pointer;
@@ -2545,9 +2698,9 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-ck:hover .rk-g-x,.rk-g-com:hover .rk-g-x{opacity:1}
 .rk-g-x:hover{color:var(--red);background:var(--red-bg)}
 .rk-g-novo{display:flex;gap:6px;margin-top:6px}
-.rk-g-novo input{flex:1;height:34px;padding:0 10px;border:1px solid var(--border-med);border-radius:8px;font-family:var(--font-sans);font-size:13px;min-width:0;box-shadow:none;margin:0}
+.rk-g-novo input{flex:1;height:34px;padding:0 10px;border:1px solid #d5dbe4;border-radius:8px;font-family:var(--font-sans);font-size:13px;min-width:0;box-shadow:none;margin:0}
 .rk-g-novo input:focus{outline:none;border-color:var(--navy-soft);box-shadow:var(--foco)}
-.rk-g-novo button{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--border-med);background:var(--surface);
+.rk-g-novo button{height:34px;padding:0 12px;border-radius:8px;border:1px solid #d5dbe4;background:var(--surface);
   font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t2);cursor:pointer}
 .rk-g-novo button:hover{border-color:var(--navy);color:var(--navy)}
 .rk-g-com{display:flex;gap:9px;margin-top:12px}
@@ -2557,24 +2710,24 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-com-h time{color:var(--t3);font-size:11.5px}
 .rk-g-com-h .rk-g-x{margin-left:auto}
 .rk-g-com p{font-size:13px;line-height:1.5;color:var(--t2);margin:3px 0 0;white-space:pre-wrap;word-break:break-word;
-  background:var(--surface2);border:1px solid var(--border);border-radius:0 9px 9px 9px;padding:7px 10px}
+  background:#f6f7f9;border:1px solid #e5e9ef;border-radius:0 9px 9px 9px;padding:7px 10px}
 .rk-g-hist{position:relative;padding-left:4px}
 .rk-g-hi{display:flex;gap:10px;font-size:12px;line-height:1.45;color:var(--t2);padding:4px 0;position:relative}
 .rk-g-hi>i{flex:0 0 7px;height:7px;border-radius:50%;background:var(--border-hi);margin-top:5px;position:relative;z-index:1}
-.rk-g-hi:not(:last-child)::after{content:'';position:absolute;left:3px;top:14px;bottom:-6px;width:1px;background:var(--border)}
+.rk-g-hi:not(:last-child)::after{content:'';position:absolute;left:3px;top:14px;bottom:-6px;width:1px;background:#e5e9ef}
 .rk-g-hi b{font-weight:600;color:var(--t3)}
 .rk-g-hi time{display:block;font-size:11px;color:var(--t3)}
 
 /* ─── lista ─── */
-.rk-area-lista{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-card);overflow-x:auto}
+.rk-area-lista{background:var(--surface);border:1px solid #e5e9ef;border-radius:12px;box-shadow:var(--shadow-card);overflow-x:auto}
 .rk-tab{min-width:980px}
 .rk-tr{display:grid;grid-template-columns:42px minmax(260px,2.6fr) 140px 150px 150px 98px 118px 118px;align-items:center;gap:0 10px;padding:0 14px 0 10px}
-.rk-thead{position:sticky;top:0;background:var(--surface2);border-bottom:1px solid var(--border);height:38px;z-index:1}
+.rk-thead{position:sticky;top:0;background:#f6f7f9;border-bottom:1px solid #e5e9ef;height:38px;z-index:1}
 .rk-th{border:none;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;
   color:var(--t3);cursor:pointer;text-align:left;padding:0;display:inline-flex;align-items:center;gap:4px;height:100%}
 .rk-th:hover,.rk-th.on{color:var(--navy)}
-.rk-lin{position:relative;min-height:52px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;font-size:12.5px;color:var(--t2)}
-.rk-lin:hover{background:var(--surface2)}
+.rk-lin{position:relative;min-height:52px;border-bottom:1px solid #e5e9ef;cursor:pointer;transition:background .1s;font-size:12.5px;color:var(--t2)}
+.rk-lin:hover{background:#f6f7f9}
 .rk-lin.sel{background:#eef1f6}
 .rk-lin .rk-ck{margin-left:4px}
 .rk-l-tit{display:flex;flex-direction:column;gap:1px;min-width:0;padding:8px 0}
@@ -2585,31 +2738,31 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-l-vazio{color:var(--t3)}
 .rk-etq{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--t2);white-space:nowrap}
 .rk-etq::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
-.rk-l-concl{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border:none;border-top:1px solid var(--border);
+.rk-l-concl{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border:none;border-top:1px solid #e5e9ef;
   background:transparent;font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--blue);cursor:pointer}
-.rk-l-concl:hover{background:var(--surface2)}
+.rk-l-concl:hover{background:#f6f7f9}
 .rk-area-lista>div>.rk-col-mais{margin:8px auto;width:auto;max-width:320px}
 .rk-vazio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:56px 20px;font-size:13.5px;color:var(--t3)}
 .rk-vazio i{font-size:28px;color:var(--green)}
 
 /* ─── calendário ─── */
-.rk-cal{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-card);overflow:hidden}
-.rk-cal-h{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.rk-cal{background:var(--surface);border:1px solid #e5e9ef;border-radius:12px;box-shadow:var(--shadow-card);overflow:hidden}
+.rk-cal-h{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #e5e9ef;flex-wrap:wrap}
 .rk-cal-nav{display:flex;align-items:center;gap:4px}
 .rk-cal-nav h3{font-family:var(--font-serif);font-size:19px;font-weight:600;color:var(--navy);margin-left:8px}
 .rk-cal-leg{display:flex;gap:12px;font-size:11.5px;color:var(--t3);margin-left:auto}
 .rk-cal-leg span{display:inline-flex;align-items:center;gap:5px}
 .rk-cal-leg .pt{width:7px;height:7px;border-radius:50%;background:var(--navy-soft)}
 .rk-cal-leg .f i{color:var(--u-red);font-size:12px}
-.rk-seg{display:inline-flex;padding:3px;gap:2px;background:var(--surface3);border-radius:8px}
+.rk-seg{display:inline-flex;padding:3px;gap:2px;background:#eef1f5;border-radius:8px}
 .rk-seg button{height:28px;padding:0 12px;border:none;border-radius:6px;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--t2);cursor:pointer}
 .rk-seg button.on{background:var(--surface);color:var(--navy);box-shadow:0 1px 2px rgba(16,24,40,.1)}
-.rk-cal-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--border);background:var(--surface2)}
+.rk-cal-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid #e5e9ef;background:#f6f7f9}
 .rk-cal-sem span{padding:7px 9px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--t3)}
 .rk-cal-grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.rk-cal-dia{min-height:106px;padding:6px 6px 8px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:3px;min-width:0}
+.rk-cal-dia{min-height:106px;padding:6px 6px 8px;border-right:1px solid #e5e9ef;border-bottom:1px solid #e5e9ef;display:flex;flex-direction:column;gap:3px;min-width:0}
 .rk-cal-grade.mes .rk-cal-dia{cursor:pointer}
-.rk-cal-grade.mes .rk-cal-dia:hover{background:var(--surface2)}
+.rk-cal-grade.mes .rk-cal-dia:hover{background:#f6f7f9}
 .rk-cal-grade.semana .rk-cal-dia{min-height:calc(100vh - 380px);min-height:420px}
 .rk-cal-dia:nth-child(7n){border-right:none}
 .rk-cal-dia.fds{background:#fbfaf7}
@@ -2620,7 +2773,7 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-cal-n small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--t3)}
 .rk-cal-n em{font-style:normal;margin-left:auto;font-size:11px;color:var(--t3)}
 .rk-cal-dia.hoje .rk-cal-n b{background:var(--navy);color:var(--cream);border-radius:11px;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
-.rk-cal-it{display:flex;align-items:center;gap:5px;width:100%;min-height:22px;padding:2px 6px;border:none;border-radius:5px;background:var(--surface3);
+.rk-cal-it{display:flex;align-items:center;gap:5px;width:100%;min-height:22px;padding:2px 6px;border:none;border-radius:5px;background:#eef1f5;
   font-family:var(--font-sans);font-size:11.5px;font-weight:500;color:var(--t);cursor:pointer;text-align:left;min-width:0}
 .rk-cal-it .pt{width:6px;height:6px;border-radius:50%;background:var(--c);flex-shrink:0}
 .rk-cal-it>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -2660,13 +2813,16 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 #view-rotina .rot-painel{max-width:1300px}
 
 /* ─── responsivo ─── */
-@media (max-width:1440px){
-  .rk-ind{padding:0 8px}
+@media (max-width:1500px){
+  .rk-vis span{display:none}
+  .rk-vis{padding:0 9px}
 }
-@media (max-width:1280px){
-  .rk-busca{width:200px}
+@media (max-width:1320px){
+  .rk-busca{width:190px}
   .rk-busca:focus-within{width:240px}
-  .rk-lateral{flex-basis:288px}
+  .rk-ind-l{display:none}
+  .rk-ind{padding-right:11px}
+  .rk-lateral{flex-basis:310px}
 }
 @media (max-width:1140px){
   .rk-topo{flex-wrap:wrap;row-gap:10px}
@@ -2674,27 +2830,30 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
   .rk-ferramentas{margin-left:0}
 }
 @media (max-width:1000px){
-  .rk-lateral.on{position:fixed;top:var(--cb-h);right:0;bottom:0;width:min(360px,100vw);z-index:330;border-radius:0;box-shadow:var(--shadow-pop)}
+  .rk-lateral.on{position:fixed;top:var(--cb-h);right:0;bottom:0;width:min(380px,100vw);z-index:330;border-radius:0;box-shadow:var(--shadow-pop)}
 }
 @media (max-width:900px){
   .rk-veu{position:fixed;inset:0;z-index:340;background:rgba(14,26,46,.35)}
   .rk-veu.on{display:block}
 }
 @media (max-width:760px){
-  #view-rotina{padding:12px 12px 16px}
-  .rk-topo h1{font-size:20px}
-  .rk-abas{order:3;width:100%;overflow-x:auto;scrollbar-width:none}
-  .rk-abas::-webkit-scrollbar{display:none}
-  .rk-topo-dir{margin-left:auto}
-  .rk-busca{width:150px}
-  .rk-busca:focus-within{width:180px}
-  .rk-busca kbd,.rk-nova span{display:none}
-  .rk-nova{padding:0 10px}
-  .rk-indicadores{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
+  #view-rotina{padding:12px 12px 14px}
+  .rk-topo h1{font-size:21px}
+  .rk-escopo{order:3;width:100%}
+  .rk-escopo button{flex:1;justify-content:center}
+  .rk-abas{order:2;margin-left:auto}
+  .rk-topo-dir{order:4;width:100%}
+  .rk-busca{flex:1;width:auto}
+  .rk-busca:focus-within{width:auto}
+  .rk-busca kbd{display:none}
+  .rk-indicadores{width:100%}
+  .rk-ind-l{display:inline}
+  .rk-ind{padding-right:12px}
   .rk-ferramentas{width:100%;overflow-x:auto;scrollbar-width:none}
-  .rk-pop-filtros{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:70vh;overflow:auto}
-  .rk-pf-grade,.rk-pf-chks{grid-template-columns:1fr}
+  .rk-pop-filtros{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:72vh;overflow:auto}
+  .rk-pf-grade{grid-template-columns:1fr}
   .rk-col{flex:0 0 86vw;max-width:none;scroll-snap-align:start}
+  .rk-col.recolhida{flex:0 0 52px;scroll-snap-align:none}
   .rk-quadro{scroll-snap-type:x mandatory}
   .rk-gaveta{width:100vw}
   .rk-g-grade{grid-template-columns:1fr}
@@ -2706,6 +2865,9 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
   .rk-cal-sem.semana{display:none}
   .rk-cal-leg{display:none}
   .faixa-offline.aberta{left:12px;right:12px;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #view-rotina *,#rk-menu{animation:none!important;transition:none!important}
 }
 /* ═══════════════════════════════════════════════════════════
    ASSESSORIAS — contratos de assessoria mensal
@@ -3700,7 +3862,8 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
       <!-- QUADRO DE TRABALHO: o conteúdo é montado em 09-rotina.js -->
       <div class="rk-topo">
         <h1>Rotina</h1>
-        <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualizações da rotina"></nav>
+        <div class="rk-escopo" id="rk-escopo" role="radiogroup" aria-label="De quem são as tarefas exibidas"></div>
+        <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualização"></nav>
         <div class="rk-topo-dir">
           <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefas" oninput="buscaRotina(this.value)" autocomplete="off"><kbd>/</kbd></label>
           <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i><span>Nova tarefa</span></button>
@@ -3710,7 +3873,8 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
       <div class="rk-chips" id="rk-chips" style="display:none"></div>
 
       <div class="rk-area-quadro" id="rk-area-quadro">
-        <div class="rk-quadro" id="rk-quadro"></div>
+        <!-- esqueleto exibido até o primeiro desenho com os dados -->
+        <div class="rk-quadro" id="rk-quadro" aria-busy="true"><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:70px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:96px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:84px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section><section class="rk-col esq"><header class="rk-col-h"><span class="rk-esq-l" style="width:120px"></span></header><div class="rk-col-corpo"><div class="rk-esq-card"><span></span><span></span><span></span></div></div></section></div>
         <aside class="rk-lateral" id="rk-lateral" aria-label="Próximos prazos fatais"></aside>
       </div>
       <div class="rk-area-lista" id="rk-area-lista" style="display:none"><div id="rk-lista"></div></div>
@@ -3754,6 +3918,7 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
       <!-- painel da tarefa (abre por cima de qualquer visualização) -->
       <div class="rk-veu" id="rk-veu" onclick="fecharTarefaRotina()"></div>
       <aside class="rk-gaveta" id="rk-gaveta" aria-label="Detalhes da tarefa"></aside>
+      <div class="rk-menu" id="rk-menu" role="menu"></div>
     </div>
 
     <!-- ─── VIEW: ASSESSORIAS ─── -->
@@ -9097,7 +9262,10 @@ function irParaCliente(id){navegarPara('crm');abrirCliente(id);}
 // ═══════════════════════════════════════════════════════════
 
 const LS_ROTINA_PREF='bgl_rotina_pref';
-let rotinaPref=(()=>{try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF)||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}})();
+// Preferências da tela (escopo, visualização, ordem, painéis, colunas
+// recolhidas) guardadas POR USUÁRIO neste navegador: o que Thallys muda
+// não altera a tela de abertura de Cecília, e vice-versa.
+let rotinaPref={}, __rkPrefUsuario=null;
 let rotinaBusca='', rotSel=null;
 // filtros: valem só enquanto a página está aberta, de propósito — um filtro
 // esquecido de ontem não pode esconder tarefa hoje
@@ -9107,9 +9275,43 @@ let rkCalRef='', rkFatalDias=30, rkListaLimite=200, rkColLimite={}, rkAddCol=nul
 const RK_CONCL_DIAS=14;     // concluídas recentes que ficam visíveis no quadro
 const RK_COL_LIMITE=80;     // cartões desenhados por coluna antes do "mostrar mais"
 
-function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF,JSON.stringify(rotinaPref))}catch(e){}}
-const RK_ABAS=['quadro','mesa','lista','calendario','projetos','desempenho','recados'];
+function rkChaveUsuario(){return EU&&EU.user?String(EU.user).toLowerCase():'anonimo'}
+function rkCarregarPref(){
+  const u=rkChaveUsuario();
+  if(u===__rkPrefUsuario)return;
+  __rkPrefUsuario=u;
+  try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF+':'+u)||'{}');rotinaPref=v&&typeof v==='object'?v:{};}catch(e){rotinaPref={};}
+  // outro usuário entrou nesta mesma janela: nada do anterior permanece
+  rkF={...RK_FILTRO_VAZIO};rotinaBusca='';rotSel=null;rkAddCol=null;rkFatalDias=30;
+  const b=document.getElementById('rot-busca');if(b)b.value='';
+}
+function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF+':'+rkChaveUsuario(),JSON.stringify(rotinaPref))}catch(e){}}
+// visualização (modo de exibição) e escopo (de quem são as tarefas) são
+// escolhas independentes: Minha mesa/Todas vale para quadro, lista e calendário
+const RK_ABAS=['quadro','lista','calendario','projetos','desempenho','recados'];
 function rkAba(){return RK_ABAS.includes(rotinaPref.aba)?rotinaPref.aba:'quadro'}
+function rkEhSocio(){return !!(EU&&RESP.includes(EU.nome))}
+// padrão: cada sócio abre na própria mesa; quem não é sócio, em todas
+function rkEscopoAtual(){
+  const e=rotinaPref.escopo;
+  if(e==='todas')return 'todas';
+  if(e==='mesa')return rkEhSocio()?'mesa':'todas';
+  return rkEhSocio()?'mesa':'todas';
+}
+function rkMudarEscopo(e){
+  rotinaPref.escopo=e==='todas'?'todas':'mesa';salvarPrefRotina();
+  rkColLimite={};rkAnimar='filtro';
+  if(!['quadro','lista','calendario'].includes(rkAba()))rotinaPref.aba='quadro';
+  renderRotina();
+}
+// papel do usuário na tarefa: executa (responsável) ou revisa (revisor com
+// revisão/aprovação ainda pendente, enviada ou não)
+function rkPapel(t,eu){
+  if(!eu)return '';
+  if(t.resp===eu||(t.resp===RESP_DUPLA&&RESP.includes(eu)))return 'executa';
+  if(t.revPede&&t.resp&&revisorDa(t)===eu&&revProximaAcao(t))return 'revisa';
+  return '';
+}
 function rkOrdem(){return ['prazo','fatal','prioridade','recentes','titulo'].includes(rotinaPref.ordem)?rotinaPref.ordem:'prazo'}
 // painel de prazos fatais: retrátil e fechado por padrão (o quadro usa a largura toda)
 function rkLateral(){return rotinaPref.fatais===true}
@@ -9121,19 +9323,22 @@ function rkCalModo(){const m=rotinaPref.calModo;return m==='semana'||m==='mes'?m
 // equivale a "a fazer" ou "em andamento" para o resto do sistema).
 // A configuração fica em DB.rotinaColunas, compartilhada entre os sócios.
 const RK_COLUNAS_SISTEMA=[
-  {key:'afazer',lbl:'A fazer',cor:'#7d8594',base:'pendente',dica:'Entrada: o que ainda não começou'},
-  {key:'andamento',lbl:'Em andamento',cor:'#2f5d94',base:'andamento',dica:'Em execução'},
-  {key:'revisao',lbl:'Em revisão',cor:'#6b4f9e',base:'revisao',dica:'Enviada ao outro sócio para revisar ou aprovar'},
-  {key:'aguardando',lbl:'Aguardando retorno',cor:'#a9741b',base:'aguardando',dica:'Pendências externas: cliente, cartório, tribunal, terceiros'},
-  {key:'concluido',lbl:'Concluídas',cor:'#2f7d3f',base:'concluido',dica:'Concluídas nos últimos '+RK_CONCL_DIAS+' dias'},
+  {key:'afazer',lbl:'A fazer',cor:'#5b6b82',base:'pendente',dica:'Entrada: o que ainda não começou'},
+  {key:'andamento',lbl:'Em andamento',cor:'#2f6bd0',base:'andamento',dica:'Em execução'},
+  {key:'revisao',lbl:'Em revisão',cor:'#7650c4',base:'revisao',dica:'Enviada ao outro sócio para revisar ou aprovar'},
+  {key:'aguardando',lbl:'Aguardando retorno',cor:'#bd7a12',base:'aguardando',dica:'Pendências externas: cliente, cartório, tribunal, terceiros'},
+  {key:'concluido',lbl:'Concluídas',cor:'#2e8a4a',base:'concluido',dica:'Concluídas nos últimos '+RK_CONCL_DIAS+' dias'},
 ];
+// cores-padrão da versão anterior: se a configuração salva ainda as usa,
+// vale a nova identidade (cor escolhida à mão continua valendo)
+const RK_CORES_ANTIGAS=['#7d8594','#2f5d94','#6b4f9e','#a9741b','#2f7d3f'];
 function colunasRotina(){
   const salvas=Array.isArray(DB.rotinaColunas)?DB.rotinaColunas:[];
   const out=[];
   salvas.forEach(c=>{
     if(!c||!c.key||out.some(x=>x.key===c.key))return;
     const sis=RK_COLUNAS_SISTEMA.find(x=>x.key===c.key);
-    if(sis)out.push({...sis,lbl:c.lbl||sis.lbl,cor:c.cor||sis.cor,sis:true});
+    if(sis)out.push({...sis,lbl:c.lbl||sis.lbl,cor:c.cor&&!RK_CORES_ANTIGAS.includes(String(c.cor).toLowerCase())?c.cor:sis.cor,sis:true});
     else if(c.base==='pendente'||c.base==='andamento')out.push({key:c.key,lbl:c.lbl||'Coluna',cor:c.cor||'#8a93a6',base:c.base,sis:false});
   });
   RK_COLUNAS_SISTEMA.forEach(s=>{if(!out.some(x=>x.key===s.key))out.push({...s,sis:true})});
@@ -9205,10 +9410,10 @@ function tarefaCasaBusca(t,q){
   return [t.titulo,t.descricao,nomeCliente(t.cid),t.resp,tipoInfo(t.tipo).lbl,p&&p.num,p&&p.numCNJ,p&&p.ativo,p&&p.passivo,
     t.aguardando&&t.aguardando.motivo].some(x=>semAcento(x).includes(q));
 }
-// escopo da aba: o quadro mostra tudo; "minha mesa", só o do usuário logado
+// escopo: "Minha mesa" (o que o usuário executa ou revisa) ou "Todas"
 function rkEscopo(){
-  const eu=EU&&EU.nome;
-  return DB.tarefas.filter(t=>t.tipo!=='followup'&&(rkAba()!=='mesa'||(eu&&tarefaDaPessoa(t,eu))));
+  const eu=EU&&EU.nome, mesa=rkEscopoAtual()==='mesa';
+  return DB.tarefas.filter(t=>t.tipo!=='followup'&&(!mesa||rkPapel(t,eu)));
 }
 const RK_PERIODOS=[
   {k:'hoje',lbl:'Vence hoje',dias:0},
@@ -9272,7 +9477,7 @@ function rkSetFiltro(k,v){
   if(typeof RK_FILTRO_VAZIO[k]==='boolean')rkF[k]=v===undefined?!rkF[k]:!!v;
   else rkF[k]=v||'';
   if(k==='cli'&&v&&rkF.proc){const p=processoPorId(rkF.proc);if(p&&p.cid!==v)rkF.proc='';}
-  rkColLimite={};rkListaLimite=200;
+  rkColLimite={};rkListaLimite=200;rkAnimar='filtro';
   renderRotina();
 }
 function rkLimparFiltro(k){rkF[k]=RK_FILTRO_VAZIO[k];renderRotina();}
@@ -9288,7 +9493,8 @@ function rkAtalho(k){
     else if(k==='fatais'){novo.fatais=true;novo.periodo='7';}
   }
   rkF=novo;
-  if(!['quadro','mesa','lista','calendario'].includes(rkAba()))mudarAbaRotina('quadro');
+  rkAnimar='filtro';
+  if(!['quadro','lista','calendario'].includes(rkAba()))mudarAbaRotina('quadro');
   else renderRotina();
 }
 function rkAtalhoAtivo(k){
@@ -9314,15 +9520,17 @@ function rkComparador(modo){
 
 // ─── NAVEGAÇÃO ENTRE ABAS ─────────────────────────────────
 function mudarAbaRotina(a){
+  // compatibilidade: "mesa" deixou de ser visualização e virou escopo
+  if(a==='mesa'){rotinaPref.escopo='mesa';a='quadro';}
   if(!RK_ABAS.includes(a))a='quadro';
   // o recorte "só concluídas" é da lista; no quadro ele esconderia as abertas
-  if((a==='quadro'||a==='mesa')&&(rkF.etapa==='concluido'||rkF.etapa==='todas'))rkF.etapa='';
+  if(a==='quadro'&&(rkF.etapa==='concluido'||rkF.etapa==='todas'))rkF.etapa='';
   rotinaPref.aba=a;salvarPrefRotina();
   if(a==='projetos'){
     blocosRecolhidos['projetos:painel']=false;
     try{localStorage.setItem(LS_RECOLHIDAS,JSON.stringify(blocosRecolhidos))}catch(e){}
   }
-  rkColLimite={};
+  rkColLimite={};rkFecharMenu();
   renderRotina();
 }
 // compatibilidade com quem chamava as "visões" da versão anterior
@@ -9338,7 +9546,8 @@ function mudarVisaoRotina(k){
 }
 function filtroHorizonte(h){mudarVisaoRotina(h)}
 function irParaDesempenho(){mudarAbaRotina('desempenho')}
-function buscaRotina(v){rotinaBusca=v;rkColLimite={};renderRotina();}
+let __rkBuscaT=null;
+function buscaRotina(v){rotinaBusca=v;rkColLimite={};clearTimeout(__rkBuscaT);__rkBuscaT=setTimeout(renderRotina,90);}
 function rkOrdenar(v){rotinaPref.ordem=v;salvarPrefRotina();renderRotina();}
 function rkAlternarLateral(){rotinaPref.fatais=!rkLateral();salvarPrefRotina();renderRotina();}
 function abrirConcluidasRotina(){rkF={...RK_FILTRO_VAZIO,etapa:'concluido'};mudarAbaRotina('lista');}
@@ -9351,34 +9560,39 @@ function abrirLeadDeTarefa(leadId,leadMod){
 }
 
 // ─── RENDER PRINCIPAL ─────────────────────────────────────
-// Tela em três faixas finas antes do quadro: (1) título, visualizações,
-// busca e nova tarefa; (2) indicadores-atalho à esquerda e, à direita,
-// responsável, filtros (popover), ordenação e o botão do painel de prazos
-// fatais; (3) só quando há recorte ativo, as etiquetas removíveis.
-// O resto da altura é do quadro.
-let rkPopFiltros=false, rkPopMais=false;
+// Acima do quadro, só duas faixas finas: (1) título, escopo (Minha mesa /
+// Todas as tarefas), visualização (Quadro, Lista, Calendário), busca e nova
+// tarefa; (2) indicadores-atalho e, à direita, Filtros, ordenação e o painel
+// de prazos fatais. Etiquetas de filtro só aparecem quando há recorte.
+let rkPopFiltros=false, rkAnimar='', rkFlip=null, rkPulso='';
 function renderRotina(){
   const view=document.getElementById('view-rotina');
   if(!view||!DB)return;
+  rkCarregarPref();
   const aba=rkAba();
   const escopo=rkEscopo();
   const q=semAcento(rotinaBusca.trim());
-  const ehTarefas=['quadro','mesa','lista','calendario'].includes(aba);
+  const ehTarefas=['quadro','lista','calendario'].includes(aba);
+  view.dataset.escopo=rkEscopoAtual();
 
-  renderAbasRotina(aba);
+  renderCabecalhoRotina(aba);
   renderBarraRotina(escopo,q,ehTarefas);
 
   const areas={quadro:'rk-area-quadro',lista:'rk-area-lista',calendario:'rk-area-cal'};
-  const atual=aba==='mesa'?'quadro':aba;
-  Object.entries(areas).forEach(([k,id])=>{const el=document.getElementById(id);if(el)el.style.display=k===atual?'':'none';});
+  Object.entries(areas).forEach(([k,id])=>{const el=document.getElementById(id);if(el)el.style.display=k===aba?'':'none';});
   const pan=document.getElementById('rotina-painel');
   if(pan){
     pan.classList.toggle('on',!ehTarefas);
     ['desempenho','projetos','recados'].forEach(k=>{const el=document.getElementById('painel-'+k);if(el)el.classList.toggle('on',k===aba);});
   }
-  if(atual==='quadro')renderQuadroRotina(escopo,q);
-  else if(atual==='lista')renderListaRotina(escopo,q);
-  else if(atual==='calendario')renderCalendarioRotina(escopo,q);
+  if(aba==='quadro')renderQuadroRotina(escopo,q);
+  else if(aba==='lista')renderListaRotina(escopo,q);
+  else if(aba==='calendario')renderCalendarioRotina(escopo,q);
+  if(rkAnimar==='filtro'&&aba!=='quadro'){
+    const a=document.getElementById(areas[aba]);
+    if(a){a.classList.remove('rk-entra');void a.offsetWidth;a.classList.add('rk-entra');}
+  }
+  rkAnimar='';
 
   renderGavetaRotina();
   renderChatGeral();
@@ -9386,32 +9600,77 @@ function renderRotina(){
   renderDesempenhoRotina();
 }
 
-const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message'}};
-function renderAbasRotina(aba){
+const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message-2'}};
+function renderCabecalhoRotina(aba){
+  const esc_=document.getElementById('rk-escopo');
   const el=document.getElementById('rk-abas');
-  if(!el)return;
   const eu=EU&&EU.nome;
-  const nMesa=eu?DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido'&&tarefaDaPessoa(t,eu)).length:0;
+  if(esc_){
+    const e=rkEscopoAtual();
+    const base=DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido');
+    const nMesa=eu?base.filter(t=>rkPapel(t,eu)).length:0;
+    const nTodas=base.length;
+    const socio=rkEhSocio();
+    esc_.innerHTML=`<button type="button" role="radio" aria-checked="${e==='mesa'}" class="${e==='mesa'?'on':''}" ${socio?'':'disabled title="Disponível para os sócios responsáveis pelas tarefas"'} onclick="rkMudarEscopo('mesa')">
+        <span class="rk-esc-av" style="background:${corResp(eu||'')[0]};color:${corResp(eu||'')[1]}">${socio?avatarResp(eu):'<i class="ti ti-user"></i>'}</span>Minha mesa<em>${nMesa}</em></button>
+      <button type="button" role="radio" aria-checked="${e==='todas'}" class="${e==='todas'?'on':''}" onclick="rkMudarEscopo('todas')"><i class="ti ti-users"></i>Todas as tarefas<em>${nTodas}</em></button>`;
+  }
+  if(!el)return;
+  const v=(k,ico,lbl)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-vis ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')" title="${lbl}"><i class="ti ti-${ico}"></i><span>${lbl}</span></button>`;
+  const painel=RK_PAINEIS[aba];
+  el.innerHTML=`<div class="rk-vis-grupo">${v('quadro','layout-kanban','Quadro')+v('lista','list-details','Lista')+v('calendario','calendar-month','Calendário')}</div>`
+    +(painel?`<span class="rk-vis-painel"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</span>`:'')
+    +`<button type="button" class="rk-btn-ico" id="rk-bt-mais" onclick="rkMenuMais(this)" title="Projetos, cumprimento de prazos, recados e ajustes" aria-haspopup="menu"><i class="ti ti-dots"></i></button>`;
+}
+function rkMenuMais(btn){
+  const aba=rkAba();
   const nProj=typeof projetosEmAndamento==='function'?projetosEmAndamento().length:0;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const b=(k,lbl,n)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-aba ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')">${lbl}${n?`<em>${n}</em>`:''}</button>`;
-  const item=(acao,ico,lbl,extra,on)=>`<button type="button" class="rk-menu-it ${on?'on':''}" onclick="rkFecharPops();${acao}"><i class="ti ti-${ico}"></i><span>${lbl}</span>${extra||''}</button>`;
-  const painel=RK_PAINEIS[aba];
-  el.innerHTML=b('quadro','Quadro')+b('mesa','Minha mesa',nMesa)+b('lista','Lista')+b('calendario','Calendário')
-    +(painel?`<button type="button" class="rk-aba on" aria-selected="true"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</button>`:'')
-    +`<span class="rk-pop-wrap">
-        <button type="button" class="rk-aba rk-aba-mais ${rkPopMais?'aberto':''}" onclick="rkAlternarPop('mais',event)" title="Projetos, cumprimento de prazos, recados e ajustes do quadro" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
-        <div class="rk-pop rk-menu ${rkPopMais?'on':''}" id="rk-pop-mais" role="menu">
-          ${item(`mudarAbaRotina('projetos')`,'rocket','Projetos em andamento',nProj?`<em>${nProj}</em>`:'',aba==='projetos')}
-          ${item(`mudarAbaRotina('desempenho')`,'trending-up','Cumprimento de prazos','',aba==='desempenho')}
-          ${item(`mudarAbaRotina('recados')`,'message','Recados do escritório','',aba==='recados')}
-          <hr>
-          ${item(`abrirPainelPublicacoes('revisar')`,'news','Publicações do DJEN',nPub?`<em class="amb">${nPub}</em>`:'')}
-          ${item(`abrirConcluidasRotina()`,'history','Histórico de concluídas','')}
-          ${item(`abrirConfigColunas()`,'adjustments-horizontal','Colunas do quadro','')}
-        </div>
-      </span>`;
+  rkMenuAbrir(btn,[
+    {ico:'rocket',lbl:'Projetos em andamento',n:nProj,on:aba==='projetos',fn:`mudarAbaRotina('projetos')`},
+    {ico:'trending-up',lbl:'Cumprimento de prazos',on:aba==='desempenho',fn:`mudarAbaRotina('desempenho')`},
+    {ico:'message-2',lbl:'Recados do escritório',on:aba==='recados',fn:`mudarAbaRotina('recados')`},
+    '-',
+    {ico:'news',lbl:'Publicações do DJEN',n:nPub,amb:!!nPub,fn:`abrirPainelPublicacoes('revisar')`},
+    {ico:'history',lbl:'Histórico de concluídas',fn:`abrirConcluidasRotina()`},
+    {ico:'columns-3',lbl:'Colunas do quadro',fn:`abrirConfigColunas()`},
+  ],'dir');
 }
+
+// ─── MENU FLUTUANTE (ações do cartão, da coluna e "⋯") ─────
+// Um só elemento, posicionado sobre a página: não é cortado pela rolagem
+// das colunas nem pela borda do quadro.
+let rkMenuDe=null;
+function rkMenuAbrir(btn,itens,lado){
+  const m=document.getElementById('rk-menu');
+  if(!m||!btn)return;
+  if(rkMenuDe===btn&&m.classList.contains('on')){rkFecharMenu();return;}
+  rkFecharMenu();
+  rkMenuDe=btn;btn.classList.add('aberto');
+  m.innerHTML=itens.map(x=>x==='-'?'<hr>':typeof x==='string'?`<div class="rk-menu-tt">${x}</div>`:
+    `<button type="button" role="menuitem" class="rk-menu-it ${x.on?'on':''} ${x.perigo?'perigo':''}" ${x.off?`disabled title="${esc(x.off)}"`:''} onclick="rkFecharMenu();${x.fn}">
+      ${x.cor?`<span class="rk-menu-dot" style="--c:${x.cor}"></span>`:`<i class="ti ti-${x.ico}"></i>`}<span>${esc(x.lbl)}</span>${x.n?`<em class="${x.amb?'amb':''}">${x.n}</em>`:''}${x.on?'<i class="ti ti-check rk-menu-ok"></i>':''}</button>`).join('');
+  m.classList.add('on');
+  const r=btn.getBoundingClientRect(), w=m.offsetWidth, hgt=m.offsetHeight;
+  let left=lado==='dir'?r.left:r.right-w;
+  left=Math.max(8,Math.min(left,window.innerWidth-w-8));
+  let top=r.bottom+6;
+  if(top+hgt>window.innerHeight-8)top=Math.max(8,r.top-hgt-6);
+  m.style.left=left+'px';m.style.top=top+'px';
+  const prim=m.querySelector('button:not([disabled])');if(prim)prim.focus({preventScroll:true});
+}
+function rkFecharMenu(){
+  const m=document.getElementById('rk-menu');
+  if(m)m.classList.remove('on');
+  if(rkMenuDe){rkMenuDe.classList.remove('aberto');rkMenuDe=null;}
+}
+document.addEventListener('mousedown',e=>{
+  const m=document.getElementById('rk-menu');
+  if(m&&m.classList.contains('on')&&!m.contains(e.target)&&!(rkMenuDe&&rkMenuDe.contains(e.target)))rkFecharMenu();
+  if(rkPopFiltros&&!(e.target.closest&&e.target.closest('.rk-pop-wrap')))rkFecharPops();
+});
+document.addEventListener('scroll',e=>{if(rkMenuDe&&!(e.target&&e.target.closest&&e.target.closest('#rk-menu')))rkFecharMenu();},true);
+window.addEventListener('resize',rkFecharMenu);
 
 // faixa 2: indicadores + ferramentas (ou o "voltar" dos painéis)
 function renderBarraRotina(escopo,q,ehTarefas){
@@ -9421,7 +9680,7 @@ function renderBarraRotina(escopo,q,ehTarefas){
   if(!ehTarefas){
     const p=RK_PAINEIS[rkAba()]||{};
     el.innerHTML=`<button type="button" class="rk-voltar" onclick="mudarAbaRotina('quadro')"><i class="ti ti-arrow-left"></i>Voltar ao quadro</button><span class="rk-voltar-tt">${esc(p.lbl||'')}</span>`;
-    if(chips)chips.innerHTML='';
+    if(chips){chips.innerHTML='';chips.style.display='none';}
     return;
   }
   const abertas=escopo.filter(t=>t.status!=='concluido');
@@ -9431,35 +9690,35 @@ function renderBarraRotina(escopo,q,ehTarefas){
   const nRev=abertas.filter(t=>revPendenteRevisor(t)).length;
   const nFat=abertas.filter(t=>t.prazoFatal&&t.prazoFatal>=h&&t.prazoFatal<=fim7).length;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const nConf=tarefasConferir().length;
-  const ind=(k,cls,ico,n,lbl,dica)=>`<button type="button" class="rk-ind ${cls} ${n?'tem':''} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}"><i class="ti ti-${ico}"></i><b>${n}</b>${lbl}</button>`;
+  const nConf=abertas.filter(t=>t.conferir).length;
+  const ind=(k,cor,ico,n,lbl,dica)=>`<button type="button" class="rk-ind c-${cor} ${n?'tem':'zero'} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}" aria-pressed="${rkAtalhoAtivo(k)}">
+      <span class="rk-ind-ico"><i class="ti ti-${ico}"></i></span><b>${n}</b><span class="rk-ind-l">${lbl}</span></button>`;
   let djen='';
-  if(nPub)djen=`<button type="button" class="rk-ind djen tem" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i><b>${nPub}</b>DJEN</button>`;
-  else if(nConf)djen=`<button type="button" class="rk-ind djen tem ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i><b>${nConf}</b>a conferir</button>`;
+  if(nPub)djen=`<button type="button" class="rk-alerta-djen" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i>${nPub} no DJEN</button>`;
+  else if(nConf)djen=`<button type="button" class="rk-alerta-djen ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i>${nConf} a conferir</button>`;
 
-  const nAtivos=rkFiltrosAtivos().filter(([k])=>k!=='resp').length;
+  const nAtivos=rkFiltrosAtivos().length;
   const ord=rkOrdem();
   const ORD=[['prazo','Prazo'],['fatal','Prazo fatal'],['prioridade','Prioridade'],['recentes','Recentes'],['titulo','Título']];
   const nFatPainel=abertas.filter(t=>t.prazoFatal&&t.prazoFatal<=isoAdd(h,30)).length;
   const fatVenc=abertas.some(t=>t.prazoFatal&&t.prazoFatal<h);
+  const noQuadro=rkAba()==='quadro';
   el.innerHTML=`<div class="rk-indicadores">
       ${ind('atrasadas','vermelho','alert-triangle',nAtr,'atrasada'+(nAtr===1?'':'s'),'Tarefas abertas com prazo interno ou fatal vencido')}
-      ${ind('andamento','','player-play',nAnd,'em andamento','Tarefas na coluna Em andamento')}
-      ${ind('revisao','','eye',nRev,'em revisão','Enviadas ao outro sócio e ainda sem revisão ou aprovação')}
+      ${ind('andamento','azul','progress',nAnd,'em andamento','Tarefas na coluna Em andamento')}
+      ${ind('revisao','roxo','eye-check',nRev,'em revisão','Enviadas ao outro sócio, aguardando revisão ou aprovação')}
       ${ind('fatais','ambar','flag',nFat,'fata'+(nFat===1?'l':'is')+' em 7 dias','Prazos fatais de hoje até '+fmtDataCurta(fim7))}
       ${djen}
     </div>
     <div class="rk-ferramentas">
-      <label class="rk-ctl ${rkF.resp?'on':''}" title="Filtrar por responsável"><i class="ti ti-user"></i>
-        <select onchange="rkSetFiltro('resp',this.value)"><option value="">Todos</option>${RESP.map(r=>`<option${rkF.resp===r?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
       <span class="rk-pop-wrap">
-        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop('filtros',event)" aria-haspopup="dialog"><i class="ti ti-adjustments-horizontal"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
+        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop(event)" aria-haspopup="dialog" aria-expanded="${rkPopFiltros}"><i class="ti ti-filter"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
         <div class="rk-pop rk-pop-filtros ${rkPopFiltros?'on':''}" id="rk-pop-filtros" role="dialog" aria-label="Filtros">${popFiltrosHTML(escopo,q)}</div>
       </span>
-      ${rkAba()==='lista'||rkAba()==='calendario'?'':`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
+      ${noQuadro?`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
         <select onchange="rkOrdenar(this.value)">${ORD.map(([k,l])=>`<option value="${k}"${ord===k?' selected':''}>${l}</option>`).join('')}</select></label>
-      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica">
-        <i class="ti ti-flag"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`}
+      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica" aria-expanded="${rkLateral()}">
+        <i class="ti ti-flag-filled"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`:''}
     </div>`;
 
   // faixa 3: só existe quando algo está recortando a visão
@@ -9469,13 +9728,13 @@ function renderBarraRotina(escopo,q,ehTarefas){
   chips.style.display='';
   const total=abertas.length;
   const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)&&t.status!=='concluido').length;
-  chips.innerHTML=`<span class="rk-cont"><b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}</span>`
+  chips.innerHTML=`<span class="rk-cont"><i class="ti ti-filter"></i>Mostrando <b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}${rkEscopoAtual()==='mesa'?' da sua mesa':''}</span>`
     +ativos.map(([k,l])=>`<button type="button" class="rk-chip" onclick="rkLimparFiltro('${k}')" title="Remover este filtro">${esc(l)}<i class="ti ti-x"></i></button>`).join('')
-    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca">“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
-    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar tudo</button>`;
+    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca"><i class="ti ti-search"></i>“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
+    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar filtros</button>`;
 }
 
-// conteúdo do popover de filtros: os recortes menos usados no dia a dia
+// conteúdo do popover de filtros
 function popFiltrosHTML(escopo,q){
   const f=rkF;
   const usados=escopo.filter(t=>t.status!=='concluido'||f.etapa==='concluido'||f.etapa==='todas');
@@ -9485,9 +9744,11 @@ function popFiltrosHTML(escopo,q){
   const procs=pids.map(processoPorId).filter(Boolean).sort((a,b)=>String(a.numCNJ||a.num).localeCompare(String(b.numCNJ||b.num)));
   const opt=(v,l,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(l)}</option>`;
   const campo=(k,lbl,ops)=>`<label class="rk-pf-campo ${f[k]?'on':''}"><span>${lbl}</span><select onchange="rkSetFiltro('${k}',this.value)">${ops}</select></label>`;
-  const chk=(k,lbl,dica)=>`<label class="rk-pf-chk" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><span>${lbl}</span></label>`;
+  const chk=(k,lbl,ico,dica)=>`<label class="rk-pf-chk ${f[k]?'on':''}" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><i class="ti ti-${ico}"></i><span>${lbl}</span></label>`;
   const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)).length;
-  return `<div class="rk-pf-grade">
+  return `<div class="rk-pf-h"><b>Filtros</b><span>combinam entre si</span></div>
+    <div class="rk-pf-grade">
+      ${campo('resp','Responsável',opt('','Todos',!f.resp)+RESP.map(r=>opt(r,r,f.resp===r)).join(''))}
       ${campo('cli','Cliente',opt('','Todos',!f.cli)+clientes.map(c=>opt(c.id,c.curto||c.nome,f.cli===c.id)).join(''))}
       ${campo('proc','Processo',opt('','Todos',!f.proc)+procs.map(p=>opt(p.id,(p.numCNJ||p.num)+(p.ativo?' · '+p.ativo:''),f.proc===p.id)).join(''))}
       ${campo('tipo','Categoria',opt('','Todas',!f.tipo)+tiposTarefa().filter(x=>x.key!=='followup').map(x=>opt(x.key,x.lbl,f.tipo===x.key)).join(''))}
@@ -9496,39 +9757,57 @@ function popFiltrosHTML(escopo,q){
       ${campo('periodo','Prazo dentro de',opt('','Qualquer data',!f.periodo)+RK_PERIODOS.map(p=>opt(p.k,p.lbl,f.periodo===p.k)).join(''))}
     </div>
     <div class="rk-pf-chks">
-      ${chk('atrasadas','Atrasadas','Prazo interno ou fatal vencido')}
-      ${chk('fatais','Com prazo fatal','Só tarefas com prazo fatal processual')}
-      ${chk('semResp','Sem responsável','Tarefas ainda sem responsável definido')}
-      ${chk('semPrazo','Sem prazo','Tarefas sem prazo interno nem fatal')}
-      ${chk('conferir','A conferir (DJEN)','Prazos lidos do DJEN que ainda não foram conferidos')}
+      ${chk('atrasadas','Atrasadas','alert-triangle','Prazo interno ou fatal vencido')}
+      ${chk('fatais','Com prazo fatal','flag','Só tarefas com prazo fatal processual')}
+      ${chk('semResp','Sem responsável','user-question','Tarefas ainda sem responsável definido')}
+      ${chk('semPrazo','Sem prazo','calendar-off','Tarefas sem prazo interno nem fatal')}
+      ${chk('conferir','A conferir (DJEN)','alert-circle','Prazos lidos do DJEN que ainda não foram conferidos')}
     </div>
     <div class="rk-pf-pe"><span><b>${mostradas}</b> tarefa${mostradas===1?'':'s'} no recorte</span>
       <button type="button" class="rk-b0" onclick="rkLimparTudo()">Limpar</button>
       <button type="button" class="rk-b1" onclick="rkFecharPops()">Pronto</button></div>`;
 }
-
-// popovers (filtros e menu "⋯"): ficam abertos entre um desenho e outro
-function rkAlternarPop(qual,ev){
+function rkAlternarPop(ev){
   if(ev)ev.stopPropagation();
-  const abrir=qual==='filtros'?!rkPopFiltros:!rkPopMais;
-  rkPopFiltros=qual==='filtros'&&abrir;
-  rkPopMais=qual==='mais'&&abrir;
+  rkPopFiltros=!rkPopFiltros;rkFecharMenu();
   rkSincronizarPops();
 }
-function rkFecharPops(){rkPopFiltros=false;rkPopMais=false;rkSincronizarPops();}
+function rkFecharPops(){rkPopFiltros=false;rkSincronizarPops();}
 function rkSincronizarPops(){
-  const pf=document.getElementById('rk-pop-filtros'), pm=document.getElementById('rk-pop-mais');
-  if(pf){pf.classList.toggle('on',rkPopFiltros);pf.previousElementSibling&&pf.previousElementSibling.classList.toggle('aberto',rkPopFiltros);}
-  if(pm){pm.classList.toggle('on',rkPopMais);pm.previousElementSibling&&pm.previousElementSibling.classList.toggle('aberto',rkPopMais);}
+  const pf=document.getElementById('rk-pop-filtros');
+  if(pf){pf.classList.toggle('on',rkPopFiltros);const b=pf.previousElementSibling;if(b){b.classList.toggle('aberto',rkPopFiltros);b.setAttribute('aria-expanded',rkPopFiltros);}}
 }
-document.addEventListener('mousedown',e=>{
-  if(!rkPopFiltros&&!rkPopMais)return;
-  if(e.target.closest&&e.target.closest('.rk-pop-wrap'))return;
-  rkFecharPops();
-});
-function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';renderRotina();}
+function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';rkAnimar='filtro';renderRotina();}
 
 // ─── QUADRO ──────────────────────────────────────────────
+const RK_ICO_COL={afazer:'circle-dashed',andamento:'progress',revisao:'eye-check',aguardando:'hourglass-high',concluido:'circle-check-filled'};
+// colunas recolhidas (por usuário). Concluídas começa recolhida: não
+// disputa largura com as etapas de trabalho, mas segue recebendo cartões.
+function rkColRecolhida(k){
+  if(rkF.etapa===k)return false;
+  const r=rotinaPref.recolhidas||{};
+  return r[k]===undefined?k==='concluido':!!r[k];
+}
+function rkAlternarColuna(k){
+  rotinaPref.recolhidas={...(rotinaPref.recolhidas||{}),[k]:!rkColRecolhida(k)};
+  salvarPrefRotina();renderRotina();
+}
+function rkMenuColuna(btn,k){
+  const c=colunaInfo(k), pode=k!=='concluido'&&k!=='revisao';
+  const ord=rkOrdem();
+  rkMenuAbrir(btn,[
+    ...(pode?[{ico:'plus',lbl:'Adicionar tarefa aqui',fn:`rkAbrirAdd('${k}')`}]:[]),
+    {ico:'layout-sidebar-left-collapse',lbl:'Recolher coluna',fn:`rkAlternarColuna('${k}')`},
+    ...(k==='concluido'?[{ico:'history',lbl:'Histórico completo',fn:'abrirConcluidasRotina()'}]:[]),
+    '-','Ordenar cartões por',
+    {ico:'calendar-event',lbl:'Prazo mais próximo',on:ord==='prazo',fn:`rkOrdenar('prazo')`},
+    {ico:'flag',lbl:'Prazo fatal',on:ord==='fatal',fn:`rkOrdenar('fatal')`},
+    {ico:'flag-3',lbl:'Prioridade',on:ord==='prioridade',fn:`rkOrdenar('prioridade')`},
+    {ico:'clock',lbl:'Mais recentes',on:ord==='recentes',fn:`rkOrdenar('recentes')`},
+    '-',
+    {ico:'adjustments-horizontal',lbl:'Configurar colunas…',fn:'abrirConfigColunas()'},
+  ]);
+}
 function renderQuadroRotina(escopo,q){
   const el=document.getElementById('rk-quadro');
   const lat=document.getElementById('rk-lateral');
@@ -9549,46 +9828,93 @@ function renderQuadroRotina(escopo,q){
     (mapa[col]||mapa.afazer).push(t);
   });
   const visiveis=rkF.etapa&&rkF.etapa!=='todas'?cols.filter(c=>c.key===rkF.etapa):cols;
-  el.classList.toggle('so-uma',visiveis.length===1);
   const filtrado=!!(q||rkFiltrosAtivos().length);
+  const eu=EU&&EU.nome, mesa=rkEscopoAtual()==='mesa';
+
+  // posição atual dos cartões, para animar a mudança de coluna (FLIP)
+  const antes=rkFlip; rkFlip=null;
+
+  // a rolagem de cada coluna sobrevive ao redesenho
+  const rolagem={};
+  el.querySelectorAll('.rk-col').forEach(c=>{const b=c.querySelector('.rk-col-corpo');if(b&&c.dataset.col)rolagem[c.dataset.col]=b.scrollTop;});
+  el.classList.toggle('so-uma',visiveis.length===1);
+  el.removeAttribute('aria-busy');
   el.innerHTML=visiveis.map(c=>{
     let itens=mapa[c.key]||[];
     if(c.key==='concluido')itens=itens.sort((a,b)=>(b.concluidoEm||'')<(a.concluidoEm||'')?-1:1);
     else itens=itens.sort(cmp);
+    const n=itens.length;
+    const ico=RK_ICO_COL[c.key]||'circle';
+    const drop=`ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')"`;
+    if(rkColRecolhida(c.key)){
+      return `<section class="rk-col recolhida ${rkPulso===c.key?'pulso':''}" data-col="${c.key}" style="--c:${c.cor}" ${drop}>
+        <button type="button" class="rk-col-faixa" onclick="rkAlternarColuna('${c.key}')" title="Expandir ${esc(c.lbl)}${c.key==='concluido'?' (últimos '+RK_CONCL_DIAS+' dias)':''}">
+          <span class="rk-col-ico"><i class="ti ti-${ico}"></i></span><span class="rk-col-n">${n}</span><span class="rk-col-vert">${esc(c.lbl)}</span>
+          <i class="ti ti-chevrons-right rk-col-exp"></i></button>
+      </section>`;
+    }
     const lim=rkColLimite[c.key]||RK_COL_LIMITE;
-    const corpo=itens.slice(0,lim).map(cartaoRotinaHTML).join('');
-    const resto=itens.length-lim;
+    const corpo=itens.slice(0,lim).map(t=>cartaoRotinaHTML(t,mesa?rkPapel(t,eu):'')).join('');
+    const resto=n-lim;
     const podeCriar=c.key!=='concluido'&&c.key!=='revisao';
     let pe='';
     if(c.key==='concluido'){
-      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>itens.length?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
+      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>n?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
     }else if(podeCriar){
       pe=rkAddCol===c.key
-        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="Título da tarefa" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
+        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="O que precisa ser feito?" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
            <div class="rk-add-bt"><button type="button" class="rk-b1" onclick="rkCriarNaColuna('${c.key}')">Adicionar</button><button type="button" class="rk-b0" onclick="rkFecharAdd()">Cancelar</button>
-           <span>${rkF.resp?esc(rkF.resp):EU&&RESP.includes(EU.nome)?esc(EU.nome):'sem responsável'} · Enter</span></div></div>`
-        :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><i class="ti ti-plus"></i>Adicionar tarefa</button>`;
+           <span><i class="ti ti-user"></i>${rkF.resp?esc(rkF.resp):eu&&RESP.includes(eu)?esc(eu):'sem responsável'}</span></div></div>`
+        :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><span class="rk-col-add-ico"><i class="ti ti-plus"></i></span>Adicionar tarefa</button>`;
     }
-    const n=itens.length;
-    return `<section class="rk-col" data-col="${c.key}" style="--c:${c.cor}" ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')">
+    const vazia=c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias'
+      :filtrado?'Nenhuma tarefa neste recorte'
+      :({afazer:'Nada na fila',andamento:'Nada em execução agora',revisao:'Nada aguardando revisão',aguardando:'Nenhuma pendência externa'}[c.key]||'Nenhuma tarefa');
+    return `<section class="rk-col ${rkPulso===c.key?'pulso':''}" data-col="${c.key}" style="--c:${c.cor}" ${drop}>
       <header class="rk-col-h" title="${esc(c.dica||'')}">
-        <span class="rk-col-dot"></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
-        ${c.key==='concluido'&&rkF.etapa!=='concluido'?`<span class="rk-col-sub">${RK_CONCL_DIAS} dias</span>`:''}
-        ${podeCriar?`<button type="button" class="rk-col-plus" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
+        <span class="rk-col-ico"><i class="ti ti-${ico}"></i></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
+        <span class="rk-col-acoes">
+          ${podeCriar?`<button type="button" class="rk-btn-ico mini" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
+          <button type="button" class="rk-btn-ico mini" onclick="rkMenuColuna(this,'${c.key}')" title="Ações da coluna" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+        </span>
       </header>
-      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia">${c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias':filtrado?'Nada neste recorte':'Nenhuma tarefa'}</div>`}
-        ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}</div>
+      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia"><i class="ti ti-${ico}"></i>${vazia}</div>`}
+        ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}
+        <div class="rk-soltar"><i class="ti ti-arrow-bar-to-down"></i>Soltar em ${esc(c.lbl)}</div></div>
       <footer class="rk-col-pe">${pe}</footer>
     </section>`;
   }).join('');
+  rkPulso='';
+  el.querySelectorAll('.rk-col').forEach(c=>{const b=c.querySelector('.rk-col-corpo');if(b&&rolagem[c.dataset.col])b.scrollTop=rolagem[c.dataset.col];});
 
   if(lat){
     lat.classList.toggle('on',rkLateral());
     lat.innerHTML=rkLateral()?painelFataisHTML(escopo):'';
   }
+  if(antes)rkFlipAplicar(antes);
+  else if(rkAnimar==='filtro'){el.classList.remove('rk-entra');void el.offsetWidth;el.classList.add('rk-entra');}
   rkFocoAdd();
   rkAjustarAltura();
   requestAnimationFrame(rkAjustarAltura);
+}
+// FLIP: guarda onde cada cartão estava e, depois do novo desenho, anima do
+// lugar antigo para o novo. Só é usado quando um cartão muda de etapa.
+function rkFlipCapturar(){
+  const m={};
+  document.querySelectorAll('#rk-quadro .rk-card').forEach(c=>{m[c.dataset.id]=c.getBoundingClientRect();});
+  return m;
+}
+function rkFlipAplicar(antes){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  document.querySelectorAll('#rk-quadro .rk-card').forEach(c=>{
+    const a=antes[c.dataset.id];
+    const b=c.getBoundingClientRect();
+    if(!a){if(c.animate)c.animate([{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});return;}
+    const dx=a.left-b.left, dy=a.top-b.top;
+    if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+    if(c.animate)c.animate([{transform:`translate(${dx}px,${dy}px)`,boxShadow:'0 12px 28px -8px rgba(16,24,40,.28)'},{transform:'none'}],
+      {duration:Math.abs(dx)>4?340:220,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
 }
 function rkMaisColuna(k){rkColLimite[k]=(rkColLimite[k]||RK_COL_LIMITE)+RK_COL_LIMITE;renderRotina();}
 // o quadro ocupa a altura que sobra da janela: cada coluna rola sozinha
@@ -9616,15 +9942,17 @@ window.addEventListener('resize',()=>{if(typeof telaAtiva==='function'&&telaAtiv
     .observe(v,{attributes:true,attributeFilter:['class']});
 })();
 
-// Cartão enxuto: título, cliente, o prazo que mais importa e o responsável.
-// O prazo fatal, quando existe, é a data principal; o interno vira um texto
-// secundário. Categoria, processo, revisor e histórico ficam no painel da
-// tarefa. Os sinais restantes são ícones pequenos e neutros, com cor só
-// quando dizem algo (urgência, pendência, aprovação).
+// ─── CARTÃO ──────────────────────────────────────────────
+// Título em destaque, cliente em segundo plano, uma etiqueta de prazo,
+// prioridade quando há, progresso do checklist e o responsável. A faixa
+// lateral só aparece em situação que pede atenção:
+//   vermelha  atrasada, ou prazo fatal vencido/em até 2 dias
+//   marinho   tem prazo fatal (ainda com folga)
+//   laranja   prioridade urgente
 function rkPrazoHTML(t){
   if(t.status==='concluido'){
     const ci=conclusaoInfo(t);
-    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-check"></i>${ci.data?fmtDataCurta(ci.data):'concluída'}</span>`;
+    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-circle-check-filled"></i>${ci.data?'Concluída '+fmtDataCurta(ci.data):'Concluída'}</span>`;
   }
   const h=hojeISO();
   if(t.prazoFatal){
@@ -9632,46 +9960,68 @@ function rkPrazoHTML(t){
     let sec='';
     if(t.prazo&&t.prazo!==t.prazoFatal){
       const atr=t.prazo<h;
-      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}">interno ${esc(rotuloDia(t.prazo).toLowerCase())}</span>`;
+      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}</span>`;
     }
-    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal ${esc(rotuloDia(t.prazoFatal).replace(/^(Hoje|Amanhã|Ontem)$/,m=>m.toLowerCase()))}</span>${sec}`;
+    const txt=rotuloDia(t.prazoFatal);
+    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal · ${esc(/^(Hoje|Amanhã|Ontem)$/.test(txt)?txt.toLowerCase():txt)}</span>${sec}`;
   }
   if(t.prazo){
     const u=urgDe(t.prazo);
-    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
+    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-${u==='atrasado'?'alert-triangle':'calendar'}"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
   }
-  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido">Sem prazo</span>`;
+  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido"><i class="ti ti-calendar-off"></i>Sem prazo</span>`;
 }
-function cartaoRotinaHTML(t){
+function rkFaixaCartao(t){
+  if(t.status==='concluido')return '';
+  const h=hojeISO();
+  if(tarefaAtrasada(t))return 'vermelha';
+  if(t.prazoFatal&&diasEntreISO(h,t.prazoFatal)<=2)return 'vermelha';
+  if(t.prazoFatal)return 'fatal';
+  if(t.prioridade==='urgente')return 'urgente';
+  return '';
+}
+function cartaoRotinaHTML(t,papel){
   const cli=t.cid&&DB.clientes.find(c=>c.id===t.cid), p=processoPorId(t.pid);
   const done=t.status==='concluido';
   const av=corResp(t.resp);
+  const eu=EU&&EU.nome;
+  const topo=[];
+  if(!done&&t.prioridade==='urgente')topo.push(`<span class="rk-prio p-urgente"><i class="ti ti-flag-3-filled"></i>Urgente</span>`);
+  else if(!done&&t.prioridade==='alta')topo.push(`<span class="rk-prio p-alta"><i class="ti ti-flag-3-filled"></i>Alta</span>`);
+  if(papel==='revisa'){
+    const enviada=t.revEnviado;
+    topo.push(`<span class="rk-papel ${enviada?'agora':''}" title="${enviada?'Enviada para você '+(revProximaAcao(t)==='aprovar'?'aprovar':'revisar'):'Você será o revisor quando '+esc(t.resp)+' enviar'}"><i class="ti ti-eye-check"></i>${enviada?(revProximaAcao(t)==='aprovar'?'Aprovar':'Revisar')+' agora':'Você revisa'}</span>`);
+  }
   const sinais=[];
   if(!done){
-    if(t.prioridade==='urgente')sinais.push(`<i class="ti ti-flag-3-filled s-verm" title="Prioridade urgente"></i>`);
-    else if(t.prioridade==='alta')sinais.push(`<i class="ti ti-flag-3-filled s-amb" title="Prioridade alta"></i>`);
     if(t.conferir)sinais.push(`<i class="ti ti-alert-circle s-amb" title="Prazo lido do DJEN — confira antes de trabalhar nele"></i>`);
-    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
-    if(t.revPede&&t.resp){
+    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass-high s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
+    if(t.revPede&&t.resp&&papel!=='revisa'){
       const prox=revProximaAcao(t), quem=revisorDa(t);
-      if(!prox)sinais.push(`<i class="ti ti-circle-check s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
-      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye ${EU&&EU.nome===quem?'s-azul':''}" title="${esc(EU&&EU.nome===quem?'Aguarda a sua '+(prox==='aprovar'?'aprovação':'revisão'):'Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
+      if(!prox)sinais.push(`<i class="ti ti-circle-check-filled s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
+      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye-check s-roxo" title="${esc('Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
     }
   }
-  const et=etapasDe(t);
-  if(et.length&&!done){const f=et.filter(x=>x.feita).length;sinais.push(`<span class="rk-sn ${f===et.length?'s-verde':''}" title="Checklist: ${f} de ${et.length}"><i class="ti ti-list-check"></i>${f}/${et.length}</span>`);}
   const nc=Array.isArray(t.comentarios)?t.comentarios.length:0;
   if(nc)sinais.push(`<span class="rk-sn" title="${nc} comentário${nc>1?'s':''}"><i class="ti ti-message-circle"></i>${nc}</span>`);
+  const et=etapasDe(t), feitas=et.filter(x=>x.feita).length;
+  const prog=et.length?`<div class="rk-prog ${feitas===et.length?'ok':''}" title="Checklist: ${feitas} de ${et.length}"><span class="rk-prog-trilho"><span style="width:${Math.round(feitas*100/et.length)}%"></span></span><small>${feitas}/${et.length}</small></div>`:'';
   const sub=cli?(cli.curto||cli.nome):p?(p.numCNJ||p.num):'';
   const subDica=[cli&&cli.nome,p&&(p.numCNJ||p.num)].filter(Boolean).join(' · ');
   const bloq=revBloqueiaConclusao(t);
-  return `<article class="rk-card ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
+  const faixa=rkFaixaCartao(t);
+  return `<article class="rk-card ${faixa?'f-'+faixa:''} ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
       ondragstart="rkDragStart(event,'${t.id}')" ondragend="rkDragEnd(event)" onclick="abrirTarefaRotina('${t.id}')" tabindex="0"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}">
-    <button type="button" class="rk-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}"
-      title="${done?'Reabrir':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'check':bloq?'lock':'check'}"></i></button>
+      onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}" aria-label="${esc(t.titulo)}">
+    <div class="rk-rap" onclick="event.stopPropagation()">
+      <button type="button" class="rk-rap-ok ${done?'on':''}" onclick="${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}" title="${done?'Reabrir tarefa':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'arrow-back-up':bloq?'lock':'check'}"></i></button>
+      <button type="button" onclick="abrirModalTarefa('${t.id}',null)" title="Editar no formulário"><i class="ti ti-pencil"></i></button>
+      <button type="button" onclick="rkMenuCartao(this,'${t.id}')" title="Mover e outras ações" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+    </div>
+    ${topo.length?`<div class="rk-topo-cartao">${topo.join('')}</div>`:''}
     <h4 class="rk-tit" title="${esc(t.titulo)}">${esc(t.titulo)}</h4>
-    ${sub?`<div class="rk-sub" title="${esc(subDica)}">${esc(sub)}</div>`:''}
+    ${sub?`<div class="rk-sub" title="${esc(subDica)}"><i class="ti ti-${cli?'user':'gavel'}"></i><span>${esc(sub)}</span></div>`:''}
+    ${prog}
     <div class="rk-card-pe">
       <div class="rk-pzs">${rkPrazoHTML(t)}</div>
       ${sinais.length?`<div class="rk-sinais">${sinais.join('')}</div>`:''}
@@ -9679,43 +10029,56 @@ function cartaoRotinaHTML(t){
     </div>
   </article>`;
 }
+// menu "⋯" do cartão: mover entre etapas sem arrastar (também no toque)
+function rkMenuCartao(btn,id){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  const atual=colunaDaTarefa(t), done=t.status==='concluido';
+  rkMenuAbrir(btn,[
+    {ico:'layout-sidebar-right',lbl:'Abrir detalhes',fn:`abrirTarefaRotina('${id}')`},
+    {ico:'pencil',lbl:'Editar no formulário',fn:`abrirModalTarefa('${id}',null)`},
+    ...(!done?[{ico:'calendar-plus',lbl:'Adiar 1 dia útil',fn:`adiarTarefa('${id}','util')`}]:[]),
+    '-','Mover para',
+    ...colunasRotina().map(c=>{const m=rkMotivoBloqueio(t,c.key);return {cor:c.cor,lbl:c.lbl,on:c.key===atual,off:c.key!==atual&&m?m:'',fn:c.key===atual?'':`moverTarefa('${id}','${c.key}')`};}),
+  ]);
+}
 
 // ─── PAINEL RETRÁTIL: PRÓXIMOS PRAZOS FATAIS ─────────────
-// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica;
-// "mostrar mais" estende o horizonte de 30 em 30 dias.
+// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica, com
+// cliente, processo, data e responsável; "mostrar mais" estende de 30 em 30.
 function painelFataisHTML(escopo){
   const h=hojeISO(), fim7=isoAdd(h,7), lim=isoAdd(h,rkFatalDias);
   const todas=escopo.filter(t=>t.status!=='concluido'&&t.prazoFatal).sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:a.prazoFatal>b.prazoFatal?1:0);
   const lista=todas.filter(t=>t.prazoFatal<=lim);
   const depois=todas.length-lista.length;
   const grupos=[
-    {lbl:'Vencidos',cls:'atrasado',f:t=>t.prazoFatal<h},
-    {lbl:'Próximos 7 dias',cls:'semana',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
-    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',f:t=>t.prazoFatal>fim7},
+    {lbl:'Vencidos',cls:'vermelho',ico:'alert-triangle',f:t=>t.prazoFatal<h},
+    {lbl:'Próximos 7 dias',cls:'ambar',ico:'clock-hour-4',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
+    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',ico:'calendar',f:t=>t.prazoFatal>fim7},
   ];
   const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   let corpo='';
   grupos.forEach(g=>{
     const its=lista.filter(g.f);
     if(!its.length)return;
-    corpo+=`<div class="rk-fg"><div class="rk-fg-h g-${g.cls}">${g.lbl}<em>${its.length}</em></div>`
+    corpo+=`<section class="rk-fg g-${g.cls}"><div class="rk-fg-h"><i class="ti ti-${g.ico}"></i>${g.lbl}<em>${its.length}</em></div>`
       +its.map(t=>{
         const df=diasEntreISO(h,t.prazoFatal), u=urgDe(t.prazoFatal);
-        const cli=nomeCliente(t.cid);
-        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':diaSemanaCurto(t.prazoFatal)+' · em '+plural(df);
+        const cli=nomeCliente(t.cid), p=processoPorId(t.pid), av=corResp(t.resp);
+        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':'em '+plural(df);
         return `<button type="button" class="rk-fi u-${u} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
-          <span class="rk-fi-d"><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
+          <span class="rk-fi-d"><small>${diaSemanaCurto(t.prazoFatal)}</small><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
           <span class="rk-fi-tx"><b>${esc(t.titulo)}</b>
-            <span>${esc([cli||'sem cliente',t.resp||'sem responsável'].join(' · '))}</span>
-            <span class="rk-fi-q">${quando}</span></span>
+            <span class="rk-fi-cli">${cli?esc(cli):'<i>sem cliente</i>'}</span>
+            ${p?`<span class="rk-fi-proc">${esc(p.numCNJ||p.num)}</span>`:''}
+            <span class="rk-fi-pe"><span class="rk-av mini ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}">${t.resp?avatarResp(t.resp):'?'}</span>${esc(t.resp||'sem responsável')}<span class="rk-fi-q">${quando}</span></span></span>
         </button>`;
-      }).join('')+'</div>';
+      }).join('')+'</section>';
   });
-  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i>Nenhum prazo fatal em aberto até ${fmtDataCurta(lim)}.</div>`;
-  return `<div class="rk-lat-h"><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}</span>
-      <button type="button" class="rk-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
+  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i><b>Nenhum prazo fatal em aberto</b>até ${fmtDataSem(lim)}${rkEscopoAtual()==='mesa'?' na sua mesa':''}.</div>`;
+  return `<div class="rk-lat-h"><span class="rk-lat-ico"><i class="ti ti-flag-filled"></i></span><div><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}${rkEscopoAtual()==='mesa'?' · sua mesa':''}</span></div>
+      <button type="button" class="rk-btn-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
     <div class="rk-lat-corpo">${corpo}
-      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()">Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
+      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()"><i class="ti ti-calendar-plus"></i>Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
         :rkFatalDias>30?`<button type="button" class="rk-col-mais" onclick="rkFatalDias=30;renderRotina()">Voltar aos próximos 30 dias</button>`:''}
     </div>`;
 }
@@ -9821,6 +10184,8 @@ function moverTarefa(id,col,silencioso){
   const motivo=rkMotivoBloqueio(t,col);
   if(motivo){mostrarToast(motivo);return false;}
   const snap=rkSnapshot(t);
+  rkFlip=rkFlipCapturar();
+  if(rkColRecolhida(col))rkPulso=col;
   const destino=colunaInfo(col), origem=colunaInfo(de);
   const eu=EU?EU.nome:'';
   const saiDaRevisao=de==='revisao'&&col!=='concluido';
@@ -9871,10 +10236,13 @@ function concluirRapido(id){
   if(revBloqueiaConclusao(t)){mostrarToast(avisoRevConclusao(t));return;}
   const snap=rkSnapshot(t);
   aplicarStatusTarefa(t,'concluido');
-  const card=document.getElementById('rk-'+id);
-  if(card)card.classList.add('saindo');
   salvarDB();
-  setTimeout(refreshUI,180);
+  // confirmação visual no próprio cartão antes de ele seguir para Concluídas
+  const card=document.getElementById('rk-'+id);
+  if(card){
+    card.classList.add('concluindo');
+    setTimeout(()=>{rkFlip=rkFlipCapturar();if(rkColRecolhida('concluido'))rkPulso='concluido';refreshUI();},420);
+  }else refreshUI();
   const ci=conclusaoInfo(t);
   const sufixo=ci&&ci.cat==='atrasada'?' com '+plural(ci.dias,' de atraso'):ci&&(ci.cat==='antecipada'||ci.cat==='noprazo')?' no prazo':'';
   mostrarToast('Concluída'+sufixo+': '+t.titulo,'Desfazer',()=>{rkRestaurar(t,snap);salvarDB();refreshUI();});
