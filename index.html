@@ -2159,7 +2159,7 @@ kbd{font-family:var(--font-sans);font-size:10.5px;font-weight:600;line-height:1;
    ═══════════════════════════════════════════════════════════ */
 
 #view-rotina{
-  max-width:none;padding:22px 26px 28px;
+  max-width:none;padding:16px 22px 16px;
   /* urgência dos prazos */
   --u-red:#b23b3b;--u-red-bg:#fbeaea;--u-red-tx:#8f2f2f;
   --u-ora:#d0652b;--u-ora-bg:#fcede3;--u-ora-tx:#9c4515;
@@ -2168,135 +2168,157 @@ kbd{font-family:var(--font-sans);font-size:10.5px;font-weight:600;line-height:1;
   --roxo:#6b4f9e;--roxo-bg:#f1ecf8;
 }
 
-/* ─── topo: título, abas, busca e nova tarefa ─── */
-.rk-topo{display:flex;align-items:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
-.rk-topo h1{font-family:var(--font-serif);font-size:25px;font-weight:600;letter-spacing:-.01em;line-height:1;color:var(--navy)}
-.rk-abas{display:flex;align-items:center;gap:2px;padding:3px;background:var(--surface3);border:1px solid var(--border);border-radius:10px;
-  overflow-x:auto;scrollbar-width:none;max-width:100%}
-.rk-abas::-webkit-scrollbar{display:none}
-.rk-aba{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:none;border-radius:7px;background:transparent;
-  font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t2);cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
-.rk-aba i{font-size:15px;color:var(--t3)}
-.rk-aba em{font-style:normal;font-size:10.5px;font-weight:700;min-width:18px;height:17px;padding:0 5px;border-radius:9px;
-  background:rgba(22,36,61,.08);color:var(--t2);display:inline-flex;align-items:center;justify-content:center}
-.rk-aba:hover{color:var(--navy);background:rgba(255,255,255,.6)}
-.rk-aba.on{background:var(--surface);color:var(--navy);box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px rgba(16,24,40,.04)}
-.rk-aba.on i{color:var(--navy)}
-.rk-aba.on em{background:var(--navy);color:var(--cream)}
-.rk-aba-sep{width:1px;height:18px;background:var(--border-med);margin:0 5px;flex-shrink:0}
+/* ─── topo: título, visualizações, busca e nova tarefa (uma linha) ─── */
+.rk-topo{display:flex;align-items:center;gap:20px;margin-bottom:12px;min-height:38px}
+.rk-topo h1{font-family:var(--font-serif);font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1;color:var(--navy);margin:0}
+.rk-abas{display:flex;align-items:center;gap:2px;min-width:0}
+.rk-aba{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:none;border-radius:7px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--t3);cursor:pointer;white-space:nowrap;transition:color .12s,background .12s}
+.rk-aba:hover{color:var(--t);background:rgba(22,36,61,.04)}
+.rk-aba.on{color:var(--navy);font-weight:600;background:rgba(22,36,61,.07)}
+.rk-aba i{font-size:15px}
+.rk-aba em{font-style:normal;font-size:11px;font-weight:600;color:var(--t3);font-variant-numeric:tabular-nums}
+.rk-aba.on em{color:var(--navy-soft)}
+.rk-aba-mais{padding:0 8px;color:var(--t3)}
+.rk-aba-mais i{font-size:17px}
+.rk-aba-mais.aberto{background:rgba(22,36,61,.07);color:var(--navy)}
 .rk-topo-dir{margin-left:auto;display:flex;align-items:center;gap:8px}
-.rk-busca{display:flex;align-items:center;gap:7px;height:36px;padding:0 11px;border:1px solid var(--border-med);border-radius:9px;
-  background:var(--surface);width:290px;transition:border-color .12s,box-shadow .12s}
-.rk-busca:focus-within{border-color:var(--navy-soft);box-shadow:var(--foco)}
-.rk-busca i{color:var(--t3);font-size:16px}
-.rk-busca input{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:13px;color:var(--t);width:100%;min-width:0;padding:0;height:auto;box-shadow:none}
-.rk-nova{height:36px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:0 16px;font-size:13px}
+.rk-busca{display:flex;align-items:center;gap:7px;height:34px;padding:0 8px 0 10px;border:1px solid var(--border);border-radius:8px;
+  background:var(--surface);width:250px;transition:border-color .12s,box-shadow .12s,width .2s var(--ease)}
+.rk-busca:focus-within{border-color:var(--navy-soft);box-shadow:var(--foco);width:300px}
+.rk-busca i{color:var(--t3);font-size:15px}
+.rk-busca input{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:13px;color:var(--t);width:100%;min-width:0;padding:0;height:auto;box-shadow:none;margin:0}
+.rk-busca input::-webkit-search-cancel-button{cursor:pointer}
+.rk-busca kbd{font-family:var(--font-sans);font-size:10.5px;color:var(--t3);border:1px solid var(--border-med);border-radius:4px;padding:0 5px;line-height:16px}
+.rk-busca:focus-within kbd{display:none}
+.rk-nova{height:34px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 11px;font-size:13px;border-radius:8px}
+.rk-nova i{font-size:16px}
 
-/* ─── indicadores: atalhos de filtro ─── */
-.rk-barra{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.rk-indicadores{display:flex;gap:8px;flex-wrap:wrap}
-.rk-ind{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:9px;border:1px solid var(--border);
-  background:var(--surface);font-family:var(--font-sans);font-size:12.5px;color:var(--t2);cursor:pointer;transition:.12s;box-shadow:var(--shadow-xs)}
-.rk-ind i{font-size:15px}
-.rk-ind b{font-size:15px;font-weight:700;color:var(--t);font-variant-numeric:tabular-nums}
-.rk-ind:hover{border-color:var(--border-hi)}
-.rk-ind.vermelho i,.rk-ind.fatal i{color:var(--u-red)}
-.rk-ind.vermelho:not(.zero){border-color:rgba(178,59,59,.35);background:var(--u-red-bg)}
-.rk-ind.vermelho:not(.zero) b{color:var(--u-red-tx)}
-.rk-ind.azul i{color:var(--blue)}
-.rk-ind.roxo i{color:var(--roxo)}
-.rk-ind.fatal:not(.zero) b{color:var(--u-red-tx)}
-.rk-ind.zero{box-shadow:none;background:transparent}
-.rk-ind.zero b{color:var(--t3)}
-.rk-ind.on{border-color:var(--navy);background:var(--navy);color:rgba(244,239,230,.85)}
-.rk-ind.on b,.rk-ind.on i{color:var(--cream)!important}
-.rk-bt-lateral{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;
-  border:1px solid var(--border-med);background:var(--surface);font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t2);cursor:pointer}
-.rk-bt-lateral i{color:var(--u-red);font-size:15px}
-.rk-bt-lateral.on{background:var(--surface3)}
+/* popovers (menu "⋯" e filtros) */
+.rk-pop-wrap{position:relative;display:inline-flex}
+.rk-pop{position:absolute;top:calc(100% + 6px);z-index:60;background:var(--surface);border:1px solid var(--border-med);border-radius:12px;
+  box-shadow:var(--shadow-pop);display:none}
+.rk-pop.on{display:block;animation:rkPop .14s var(--ease)}
+@keyframes rkPop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.rk-menu{left:0;min-width:248px;padding:6px}
+.rk-menu hr{border:none;border-top:1px solid var(--border);margin:5px 4px}
+.rk-menu-it{width:100%;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:none;border-radius:7px;background:transparent;
+  font-family:var(--font-sans);font-size:13px;color:var(--t);cursor:pointer;text-align:left}
+.rk-menu-it i{font-size:16px;color:var(--t3)}
+.rk-menu-it span{flex:1}
+.rk-menu-it em{font-style:normal;font-size:11.5px;color:var(--t3);font-weight:600}
+.rk-menu-it em.amb{color:var(--amber-hi)}
+.rk-menu-it:hover{background:var(--surface2)}
+.rk-menu-it.on{color:var(--navy);font-weight:600}
 
-/* aviso do DJEN */
-.rk-aviso{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 13px;margin-bottom:10px;border-radius:9px;
-  background:var(--amber-bg);border:1px solid rgba(169,116,27,.28);color:var(--amber-hi);font-size:12.5px}
-.rk-aviso>i{font-size:17px}
-.rk-aviso span{flex:1;min-width:0}
-.rk-aviso .btn-sec{padding:5px 11px;font-size:12px;white-space:nowrap}
+/* ─── barra: indicadores (atalhos) e ferramentas ─── */
+.rk-barra{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:32px}
+.rk-indicadores{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}
+.rk-indicadores::-webkit-scrollbar{display:none}
+.rk-ind{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:none;border-radius:7px;background:transparent;
+  font-family:var(--font-sans);font-size:12.5px;color:var(--t3);cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+.rk-ind i{font-size:14px;color:var(--silver-dark)}
+.rk-ind b{font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
+.rk-ind:hover{background:rgba(22,36,61,.05);color:var(--t2)}
+.rk-ind.tem{color:var(--t2)}
+.rk-ind.tem b{color:var(--t)}
+.rk-ind.vermelho.tem i,.rk-ind.vermelho.tem b{color:var(--red)}
+.rk-ind.ambar.tem i,.rk-ind.ambar.tem b,.rk-ind.djen i,.rk-ind.djen b{color:var(--amber-hi)}
+.rk-ind.on{background:var(--navy);color:rgba(244,239,230,.8)}
+.rk-ind.on i,.rk-ind.on b{color:var(--cream)!important}
+.rk-ind+.rk-ind::before{content:'';position:relative;left:-7px;width:1px;height:14px;background:var(--border-med);margin-right:-5px}
+.rk-ind.on::before,.rk-ind.on+.rk-ind::before{opacity:0}
+.rk-ferramentas{margin-left:auto;display:flex;align-items:center;gap:6px}
+.rk-ctl{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;
+  background:var(--surface);font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t2);cursor:pointer;white-space:nowrap;transition:border-color .12s,background .12s}
+.rk-ctl i{font-size:15px;color:var(--t3)}
+.rk-ctl select{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t2);
+  cursor:pointer;padding:0;height:30px;box-shadow:none;margin:0;width:auto;max-width:200px}
+.rk-ctl:hover{border-color:var(--border-hi)}
+.rk-ctl:focus-within{border-color:var(--navy-soft);box-shadow:var(--foco)}
+.rk-ctl.on,.rk-ctl.aberto{border-color:var(--navy-soft);color:var(--navy)}
+.rk-ctl.on i,.rk-ctl.on select{color:var(--navy)}
+.rk-ctl em{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--navy);color:var(--cream);
+  font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.rk-bt-fatais i{color:var(--red)}
+.rk-bt-fatais em{background:var(--surface3);color:var(--t2)}
+.rk-bt-fatais em.vermelho{background:var(--red);color:#fff}
+.rk-bt-fatais.aberto{background:var(--surface3);border-color:var(--border-hi);color:var(--t)}
 
-/* ─── filtros ─── */
-.rk-filtros{margin-bottom:12px}
-.rk-filtros-campos{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.rk-sel{position:relative;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 4px 0 9px;border-radius:8px;
-  border:1px solid var(--border-med);background:var(--surface);cursor:pointer;transition:.12s;max-width:230px}
-.rk-sel i{font-size:14px;color:var(--t3);flex-shrink:0}
-.rk-sel select{border:none;outline:none;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--t2);
-  cursor:pointer;padding:0 2px;height:28px;min-width:0;max-width:150px;text-overflow:ellipsis;box-shadow:none;width:auto}
-.rk-sel:hover{border-color:var(--border-hi)}
-.rk-sel:focus-within{box-shadow:var(--foco);border-color:var(--navy-soft)}
-.rk-sel.on{border-color:var(--navy);background:#eef1f6}
-.rk-sel.on i,.rk-sel.on select{color:var(--navy)}
-.rk-tog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:8px;border:1px dashed var(--border-hi);
-  background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--t2);cursor:pointer;transition:.12s;white-space:nowrap}
-.rk-tog i{font-size:14px;color:var(--t3)}
-.rk-tog:hover{border-color:var(--navy-soft);color:var(--navy)}
-.rk-tog.on{border-style:solid;border-color:var(--navy);background:var(--navy);color:var(--cream)}
-.rk-tog.on i{color:var(--cream)}
-.rk-fil-sep{flex:1}
-.rk-ordem{border-style:solid;background:transparent}
-.rk-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:24px}
-.rk-cont{font-size:12px;color:var(--t3);margin-right:4px}
+/* popover de filtros */
+.rk-pop-filtros{right:0;width:440px;padding:16px}
+.rk-pf-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rk-pf-campo{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rk-pf-campo span{font-size:11.5px;font-weight:600;color:var(--t3)}
+.rk-pf-campo select{height:34px;margin:0;padding:0 8px;border:1px solid var(--border-med);border-radius:8px;font-family:var(--font-sans);font-size:13px;
+  color:var(--t);background:var(--surface);box-shadow:none;min-width:0;width:100%}
+.rk-pf-campo.on select{border-color:var(--navy-soft);background:#f3f5f9}
+.rk-pf-chks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.rk-pf-chk{display:flex;align-items:center;gap:8px;height:30px;font-size:13px;color:var(--t);cursor:pointer}
+.rk-pf-chk input{width:16px;height:16px;margin:0;accent-color:var(--navy);flex-shrink:0}
+.rk-pf-pe{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.rk-pf-pe span{flex:1;font-size:12px;color:var(--t3)}
+.rk-pf-pe b{color:var(--t)}
+
+/* voltar dos painéis secundários */
+.rk-voltar{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 8px;border:none;border-radius:7px;background:transparent;
+  font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t2);cursor:pointer}
+.rk-voltar:hover{background:rgba(22,36,61,.05);color:var(--navy)}
+.rk-voltar-tt{font-size:12.5px;color:var(--t3)}
+
+/* filtros ativos (só aparecem quando há recorte) */
+.rk-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.rk-cont{font-size:12px;color:var(--t3);margin-right:2px}
 .rk-cont b{color:var(--t);font-weight:700}
-.rk-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 6px 0 10px;border-radius:12px;border:1px solid rgba(22,36,61,.18);
-  background:#eef1f6;font-family:var(--font-sans);font-size:11.5px;font-weight:600;color:var(--navy);cursor:pointer}
-.rk-chip i{font-size:12px;opacity:.6}
-.rk-chip:hover{background:#e2e7ef}
-.rk-chip:hover i{opacity:1}
-.rk-limpar{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border:none;background:transparent;
-  font-family:var(--font-sans);font-size:12px;font-weight:700;color:var(--blue);cursor:pointer;border-radius:12px}
-.rk-limpar:hover{background:var(--blue-bg)}
+.rk-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 6px 0 10px;border-radius:12px;border:1px solid var(--border-med);
+  background:var(--surface);font-family:var(--font-sans);font-size:12px;font-weight:500;color:var(--t2);cursor:pointer}
+.rk-chip i{font-size:12px;color:var(--t3)}
+.rk-chip:hover{border-color:var(--navy-soft);color:var(--navy)}
+.rk-chip:hover i{color:var(--navy)}
+.rk-limpar{height:24px;padding:0 8px;border:none;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--navy-soft);cursor:pointer;border-radius:12px}
+.rk-limpar:hover{background:rgba(22,36,61,.05)}
 
-/* ─── área do quadro: colunas + painel de prazos fatais ─── */
-.rk-area-quadro{display:flex;gap:14px;height:var(--rk-alt,calc(100vh - 250px));min-height:440px}
-.rk-quadro{flex:1;min-width:0;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:0 2px 10px;align-items:stretch;
+/* ─── área do quadro: colunas + painel retrátil de prazos fatais ─── */
+.rk-area-quadro{display:flex;gap:14px;height:var(--rk-alt,calc(100vh - 180px));min-height:420px}
+.rk-quadro{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:0 0 8px;align-items:stretch;
   scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent}
 .rk-quadro::-webkit-scrollbar{height:10px}
 .rk-quadro::-webkit-scrollbar-thumb{background:var(--border-med);border-radius:6px;border:2px solid var(--canvas)}
-.rk-col{flex:1 0 258px;max-width:360px;display:flex;flex-direction:column;min-height:0;background:#efede7;border:1px solid transparent;
+.rk-col{--fundo:#efede8;flex:1 0 272px;max-width:420px;display:flex;flex-direction:column;min-height:0;background:var(--fundo);border:1px solid transparent;
   border-radius:12px;transition:background .15s,border-color .15s,opacity .15s}
-.rk-quadro.so-uma .rk-col{max-width:520px}
-.rk-col-h{display:flex;align-items:center;gap:7px;padding:8px 10px 6px 12px;min-height:44px;position:relative;flex-shrink:0}
-.rk-col-h::before{content:'';position:absolute;left:12px;right:12px;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--c);opacity:.9}
-.rk-col-dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex-shrink:0}
-.rk-col-h b{font-size:12.5px;font-weight:700;color:var(--t);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-col-n{font-size:11.5px;font-weight:700;color:var(--t3);font-variant-numeric:tabular-nums}
-.rk-col-n small{font-weight:500;font-size:10.5px}
-.rk-col-atr{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--u-red-tx);background:var(--u-red-bg);
-  padding:1px 6px;border-radius:8px}
-.rk-col-atr i{font-size:11px}
+.rk-quadro.so-uma .rk-col{max-width:560px}
+.rk-col-h{display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;height:42px;flex-shrink:0}
+.rk-col-dot{width:7px;height:7px;border-radius:50%;background:var(--c);flex-shrink:0;opacity:.8}
+.rk-col-h b{font-size:13px;font-weight:600;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-col-n{font-size:12px;font-weight:500;color:var(--t3);font-variant-numeric:tabular-nums}
+.rk-col-sub{font-size:11px;color:var(--silver-dark)}
 .rk-col-plus{margin-left:auto;width:26px;height:26px;border-radius:7px;border:none;background:transparent;color:var(--t3);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+  display:inline-flex;align-items:center;justify-content:center;font-size:16px;opacity:0;transition:opacity .12s}
+.rk-col:hover .rk-col-plus,.rk-col-plus:focus-visible{opacity:1}
 .rk-col-plus:hover{background:rgba(22,36,61,.07);color:var(--navy)}
-.rk-col-corpo{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 6px;display:flex;flex-direction:column;gap:8px;
-  scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent}
-.rk-col-pe{padding:4px 8px 8px;flex-shrink:0}
-.rk-col-vazia{font-size:12px;color:var(--t3);text-align:center;padding:22px 8px;border:1px dashed var(--border-med);border-radius:9px}
+/* sombras de rolagem: avisam que há mais cartões acima ou abaixo */
+.rk-col-corpo{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 8px;display:flex;flex-direction:column;gap:8px;
+  scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent;
+  background:linear-gradient(var(--fundo) 30%,rgba(239,237,232,0)) top/100% 24px no-repeat local,
+    linear-gradient(rgba(239,237,232,0),var(--fundo) 70%) bottom/100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0,rgba(16,24,40,.13),rgba(16,24,40,0)) top/100% 8px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%,rgba(16,24,40,.13),rgba(16,24,40,0)) bottom/100% 8px no-repeat scroll}
+.rk-col-pe{padding:2px 8px 8px;flex-shrink:0}
+.rk-col-vazia{font-size:12.5px;color:var(--silver-dark);text-align:center;padding:26px 8px}
 .rk-col-add{width:100%;display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:none;border-radius:8px;background:transparent;
-  font-family:var(--font-sans);font-size:12.5px;font-weight:600;color:var(--t3);cursor:pointer;text-align:left}
+  font-family:var(--font-sans);font-size:12.5px;font-weight:500;color:var(--t3);cursor:pointer;text-align:left}
+.rk-col-add i{font-size:15px}
 .rk-col-add:hover{background:rgba(22,36,61,.06);color:var(--navy)}
 .rk-col-mais{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:6px 8px;border:none;border-radius:8px;
   background:rgba(22,36,61,.05);font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--navy-soft);cursor:pointer;margin-top:4px;text-align:center}
 .rk-col-mais:hover{background:rgba(22,36,61,.10)}
-.rk-col-config{flex:0 0 42px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:14px 0;border-radius:12px;
-  border:1px dashed var(--border-hi);background:transparent;color:var(--t3);cursor:pointer;font-family:var(--font-sans);font-size:11.5px;font-weight:600}
-.rk-col-config span{writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.04em}
-.rk-col-config i{font-size:17px}
-.rk-col-config:hover{border-color:var(--navy-soft);color:var(--navy);background:var(--surface)}
 
 /* criação direto na coluna */
 .rk-add{background:var(--surface);border:1px solid var(--navy-soft);border-radius:10px;padding:8px;box-shadow:var(--foco)}
-.rk-add textarea{width:100%;border:none;outline:none;resize:none;font-family:var(--font-sans);font-size:13px;color:var(--t);background:transparent;padding:2px;min-height:40px;box-shadow:none}
+.rk-add textarea{width:100%;border:none;outline:none;resize:none;font-family:var(--font-sans);font-size:13.5px;color:var(--t);background:transparent;padding:2px;min-height:40px;box-shadow:none;margin:0}
 .rk-add-bt{display:flex;align-items:center;gap:6px;margin-top:4px}
 .rk-add-bt span{margin-left:auto;font-size:11px;color:var(--t3)}
-.rk-b1,.rk-b0{height:28px;padding:0 12px;border-radius:7px;font-family:var(--font-sans);font-size:12px;font-weight:700;cursor:pointer}
+.rk-b1,.rk-b0{height:28px;padding:0 12px;border-radius:7px;font-family:var(--font-sans);font-size:12px;font-weight:600;cursor:pointer}
 .rk-b1{border:1px solid var(--navy);background:var(--navy);color:var(--cream)}
 .rk-b1:hover{background:var(--navy-deep)}
 .rk-b0{border:1px solid var(--border-med);background:var(--surface);color:var(--t2)}
@@ -2304,123 +2326,129 @@ kbd{font-family:var(--font-sans);font-size:10.5px;font-weight:600;line-height:1;
 
 /* arrastar e soltar */
 body.rk-arrastando .rk-col{border-color:var(--border-med)}
-.rk-col.alvo{background:#e6eaf1;border-color:var(--navy-soft);border-style:dashed}
+.rk-col.alvo{--fundo:#e7ebf1;border-color:var(--navy-soft);border-style:dashed}
 .rk-col.bloqueada{opacity:.45}
-.rk-col.origem{background:#efede7}
-.rk-card.arrastando{opacity:.35;transform:rotate(1deg)}
+.rk-card.arrastando{opacity:.35}
 
 /* ─── cartão ─── */
-.rk-card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 11px 9px 13px;
-  box-shadow:var(--shadow-xs);cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;flex-shrink:0;outline:none}
-.rk-card::before{content:'';position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;border-radius:10px 0 0 10px;background:transparent}
-.rk-card.u-atrasado::before,.rk-card.u-hoje::before{background:var(--u-red)}
-.rk-card.u-amanha::before{background:var(--u-ora)}
-.rk-card.u-semana::before{background:var(--u-yel)}
-.rk-card:hover{box-shadow:var(--shadow-hover);border-color:var(--border-med);transform:translateY(-1px)}
+.rk-card{position:relative;background:var(--surface);border:1px solid rgba(16,24,40,.07);border-radius:10px;padding:11px 12px 10px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05);cursor:pointer;transition:box-shadow .15s,border-color .15s;flex-shrink:0;outline:none}
+.rk-card:hover{box-shadow:0 4px 14px -4px rgba(16,24,40,.14),0 1px 2px rgba(16,24,40,.04);border-color:rgba(16,24,40,.11)}
 .rk-card:focus-visible{box-shadow:var(--foco);border-color:var(--navy-soft)}
-.rk-card.sel{border-color:var(--navy);box-shadow:0 0 0 2px rgba(22,36,61,.14),var(--shadow-hover)}
-.rk-card.feita{background:#fbfaf7}
-.rk-card.feita .rk-tit{color:var(--t3);text-decoration:line-through;text-decoration-color:rgba(125,133,148,.45)}
+.rk-card.sel{border-color:var(--navy-soft);box-shadow:0 0 0 1px var(--navy-soft),0 4px 14px -4px rgba(16,24,40,.14)}
 .rk-card.saindo{opacity:0;transform:scale(.97);transition:.18s}
 .rk-card[draggable="true"]{cursor:grab}
 .rk-card[draggable="true"]:active{cursor:grabbing}
-.rk-card-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;min-height:18px}
-.rk-cat{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--t3);white-space:nowrap}
-.rk-cat::before{content:'';width:7px;height:7px;border-radius:2px;background:var(--c);flex-shrink:0}
-.rk-prio{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
-.rk-prio i{font-size:11px}
-.rk-prio.p-urgente{background:var(--u-red);color:#fff}
-.rk-prio.p-alta{background:var(--u-ora-bg);color:var(--u-ora-tx)}
-.rk-prio.p-baixa{background:var(--surface3);color:var(--t3)}
-.rk-selo-fatal{font-size:9.5px;font-weight:800;letter-spacing:.1em;color:var(--u-red-tx);border:1px solid rgba(178,59,59,.45);padding:0 5px;border-radius:4px;line-height:15px}
-.rk-selo-conf{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;color:var(--amber-hi);background:var(--amber-bg);padding:1px 6px;border-radius:5px}
-.rk-selo-conf i{font-size:11px}
-.rk-tit{font-family:var(--font-sans);font-size:13.5px;font-weight:600;line-height:1.35;color:var(--t);margin:0;
+.rk-card.feita{background:transparent;box-shadow:none;border-color:rgba(16,24,40,.08)}
+.rk-card.feita .rk-tit{color:var(--t3);font-weight:500}
+.rk-tit{font-family:var(--font-sans);font-size:13.5px;font-weight:600;line-height:1.38;color:var(--t);margin:0;padding-right:22px;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.rk-ctx{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:4px;font-size:12px;color:var(--t2);line-height:1.35}
-.rk-ctx .rk-cli{font-weight:600}
-.rk-ctx .rk-proc{font-family:var(--font-mono);font-size:11px;color:var(--t3);letter-spacing:-.01em}
-.rk-datas{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
-.rk-data{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap;
-  background:var(--u-neu-bg);color:var(--u-neu-tx);font-variant-numeric:tabular-nums}
-.rk-data i{font-size:12.5px}
-.rk-data small{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-right:1px}
-.rk-data.u-atrasado,.rk-data.u-hoje{background:var(--u-red-bg);color:var(--u-red-tx)}
-.rk-data.u-amanha{background:var(--u-ora-bg);color:var(--u-ora-tx)}
-.rk-data.u-semana{background:var(--u-yel-bg);color:var(--u-yel-tx)}
-.rk-data.fatal{box-shadow:inset 0 0 0 1px rgba(178,59,59,.30);font-weight:700}
-.rk-data.fatal.u-atrasado,.rk-data.fatal.u-hoje{background:var(--u-red);color:#fff;box-shadow:none}
-.rk-data.fatal.u-atrasado small,.rk-data.fatal.u-hoje small{opacity:.85}
-.rk-data.vazio{background:transparent;border:1px dashed var(--border-hi);color:var(--t3)}
-.rk-data.ok{background:var(--green-bg);color:var(--green-hi)}
-.rk-estado{display:flex;align-items:center;gap:5px;margin-top:7px;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--t2)}
-.rk-estado i{font-size:13px;flex-shrink:0}
-.rk-estado.rev{color:var(--roxo)}
-.rk-estado.ok{color:var(--green-hi)}
-.rk-estado.ag{color:var(--amber-hi)}
-.rk-card-pe{display:flex;align-items:center;gap:6px;margin-top:9px;min-height:24px}
-.rk-av{width:23px;height:23px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;letter-spacing:.02em}
+.rk-sub{margin-top:3px;font-size:12.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-card-pe{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:22px}
+.rk-pzs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1}
+/* data principal: cor só quando o prazo pede atenção */
+.rk-pz{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;
+  color:var(--t2);background:var(--surface3);font-variant-numeric:tabular-nums}
+.rk-pz i{font-size:12.5px;color:var(--t3)}
+.rk-pz.u-semana,.rk-pz.u-amanha{color:var(--amber-hi);background:var(--amber-bg)}
+.rk-pz.u-semana i,.rk-pz.u-amanha i{color:var(--amber)}
+.rk-pz.u-atrasado,.rk-pz.u-hoje{color:var(--red-hi);background:var(--red-bg);font-weight:600}
+.rk-pz.u-atrasado i,.rk-pz.u-hoje i{color:var(--red)}
+.rk-pz.fatal{font-weight:600}
+.rk-pz.fatal i{color:var(--red)}
+.rk-pz.fatal.u-atrasado,.rk-pz.fatal.u-hoje{background:var(--red);color:#fff}
+.rk-pz.fatal.u-atrasado i,.rk-pz.fatal.u-hoje i{color:#fff}
+.rk-pz.vazio{background:transparent;padding:0;color:var(--silver-dark);font-size:12px}
+.rk-pz.ok{background:transparent;padding:0;color:var(--green-hi)}
+.rk-pz.ok i{color:var(--green)}
+.rk-pz-sec{font-size:11.5px;color:var(--t3);white-space:nowrap}
+.rk-pz-sec.atr{color:var(--red-hi)}
+.rk-sinais{display:flex;align-items:center;gap:8px;color:var(--silver-dark);flex-shrink:0}
+.rk-sinais>i{font-size:14px}
+.rk-sn{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums}
+.rk-sn i{font-size:14px}
+.s-verm{color:var(--red)}
+.s-amb{color:var(--amber)}
+.s-verde{color:var(--green)}
+.s-azul{color:var(--blue)}
+.rk-av{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;letter-spacing:.02em}
 .rk-av i{font-size:13px}
-.rk-av.vazio{border:1px dashed var(--border-hi)}
+.rk-av.vazio{background:transparent!important;border:1px dashed var(--silver);color:var(--silver-dark)!important}
 .rk-av.mini{width:19px;height:19px;font-size:8.5px}
-.rk-semresp{font-size:11px;font-weight:600;color:var(--amber-hi)}
-.rk-nome{font-size:11.5px;font-weight:600;color:var(--t2);white-space:nowrap}
-.rk-rev .rk-rev-n{font-size:11px;font-weight:600;padding-right:4px}
-.rk-rev{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 6px;border-radius:12px;background:var(--surface3);color:var(--t3)}
-.rk-rev>i{font-size:12px}
-.rk-rev.aguarda{background:var(--roxo-bg);color:var(--roxo)}
-.rk-rev.ok{background:var(--green-bg);color:var(--green-hi)}
-.rk-mini{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--t3);white-space:nowrap}
-.rk-mini i{font-size:13px}
-.rk-mini.ok{color:var(--green-hi)}
-.rk-ck{margin-left:auto;width:25px;height:25px;border-radius:50%;border:1.5px solid var(--border-hi);background:var(--surface);color:transparent;
-  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.12s;flex-shrink:0;padding:0}
-.rk-ck i{font-size:13px}
-.rk-card:hover .rk-ck,.rk-lin:hover .rk-ck{color:var(--t3)}
-.rk-ck:hover{border-color:var(--green);background:var(--green-bg);color:var(--green-hi)!important}
+/* concluir: aparece ao passar o mouse (sempre visível no toque) */
+.rk-ck{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border-hi);background:var(--surface);color:transparent;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.12s;padding:0;opacity:0}
+.rk-ck i{font-size:12px}
+.rk-card:hover .rk-ck,.rk-card:focus-within .rk-ck,.rk-ck.on{opacity:1}
+.rk-ck:hover{border-color:var(--green);background:var(--green-bg);color:var(--green-hi)}
 .rk-ck.on{border-color:var(--green);background:var(--green);color:#fff}
-.rk-ck.on:hover{background:var(--surface);color:var(--t2)!important;border-color:var(--border-hi)}
+.rk-ck.on:hover{background:var(--surface);color:var(--t2);border-color:var(--border-hi)}
+@media (hover:none){.rk-ck{opacity:1;color:var(--t3)}}
+.rk-lin .rk-ck{position:static;opacity:1;margin-left:4px}
+.rk-lin:hover .rk-ck{color:var(--t3)}
 
-/* ─── painel lateral: prazos fatais ─── */
-.rk-lateral{flex:0 0 284px;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);
+/* selos ainda usados na lista e no painel da tarefa */
+.rk-cat{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
+.rk-cat::before{content:'';width:7px;height:7px;border-radius:2px;background:var(--c);flex-shrink:0}
+.rk-prio{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.rk-prio.p-urgente{background:var(--red-bg);color:var(--red-hi)}
+.rk-prio.p-alta{background:var(--amber-bg);color:var(--amber-hi)}
+.rk-prio.p-baixa{background:var(--surface3);color:var(--t3)}
+.rk-selo-fatal{font-size:11px;font-weight:600;color:var(--red-hi);background:var(--red-bg);padding:1px 7px;border-radius:5px}
+.rk-mini{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--t3);white-space:nowrap}
+.rk-mini i{font-size:13px}
+.rk-data{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;
+  background:var(--surface3);color:var(--t2);font-variant-numeric:tabular-nums}
+.rk-data i{font-size:12.5px;color:var(--red)}
+.rk-data.u-amanha,.rk-data.u-semana{background:var(--amber-bg);color:var(--amber-hi)}
+.rk-data.u-atrasado,.rk-data.u-hoje{background:var(--red-bg);color:var(--red-hi);font-weight:600}
+.rk-data.fatal{font-weight:600}
+.rk-data.fatal.u-atrasado,.rk-data.fatal.u-hoje{background:var(--red);color:#fff}
+.rk-data.fatal.u-atrasado i,.rk-data.fatal.u-hoje i{color:#fff}
+
+/* ─── painel retrátil: prazos fatais ─── */
+.rk-lateral{display:none;flex:0 0 312px;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);
   border-radius:12px;box-shadow:var(--shadow-card);overflow:hidden}
-.rk-lat-h{display:flex;align-items:flex-start;gap:8px;padding:13px 12px 11px 15px;border-bottom:1px solid var(--border)}
-.rk-lat-h>div{flex:1;min-width:0}
-.rk-lat-h b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--t)}
-.rk-lat-h b::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--u-red)}
-.rk-lat-h span{display:block;font-size:11.5px;color:var(--t3);margin-top:2px}
-.rk-lat-corpo{flex:1;min-height:0;overflow-y:auto;padding:6px 8px 12px;scrollbar-width:thin}
-.rk-fg{margin-top:6px}
-.rk-fg-h{display:flex;align-items:center;gap:6px;padding:8px 7px 5px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--t3)}
-.rk-fg-h span{width:6px;height:6px;border-radius:50%;background:var(--u-neu)}
-.rk-fg-h em{font-style:normal;margin-left:auto;font-size:11px;color:var(--t3);letter-spacing:0}
-.rk-fg-h.u-atrasado,.rk-fg-h.u-hoje{color:var(--u-red-tx)}
-.rk-fg-h.u-atrasado span,.rk-fg-h.u-hoje span{background:var(--u-red)}
-.rk-fg-h.u-amanha{color:var(--u-ora-tx)}
-.rk-fg-h.u-amanha span{background:var(--u-ora)}
-.rk-fg-h.u-semana{color:var(--u-yel-tx)}
-.rk-fg-h.u-semana span{background:var(--u-yel)}
-.rk-fi{width:100%;display:flex;align-items:flex-start;gap:10px;padding:8px 7px;border:none;border-radius:8px;background:transparent;cursor:pointer;
+.rk-lateral.on{display:flex;animation:rkLat .2s var(--ease)}
+@keyframes rkLat{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.rk-lat-h{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.rk-lat-h b{font-size:13.5px;font-weight:600;color:var(--t)}
+.rk-lat-h span{font-size:12px;color:var(--t3);flex:1}
+.rk-lat-corpo{flex:1;min-height:0;overflow-y:auto;padding:4px 8px 12px;scrollbar-width:thin}
+.rk-fg{margin-top:8px}
+.rk-fg-h{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;font-weight:600;color:var(--t3)}
+.rk-fg-h em{font-style:normal;margin-left:auto;font-weight:500}
+.rk-fg-h.g-atrasado{color:var(--red-hi)}
+.rk-fi{width:100%;display:flex;align-items:flex-start;gap:11px;padding:8px;border:none;border-radius:9px;background:transparent;cursor:pointer;
   text-align:left;font-family:var(--font-sans);transition:background .12s}
 .rk-fi:hover{background:var(--surface2)}
-.rk-fi.sel{background:#eef1f6}
+.rk-fi.sel{background:#f0f3f7}
 .rk-fi-d{flex:0 0 38px;height:40px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:var(--u-neu-bg);color:var(--u-neu-tx);line-height:1}
+  background:var(--surface3);color:var(--t2);line-height:1}
 .rk-fi-d b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.rk-fi-d small{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
-.rk-fi.u-atrasado .rk-fi-d,.rk-fi.u-hoje .rk-fi-d{background:var(--u-red);color:#fff}
-.rk-fi.u-amanha .rk-fi-d{background:var(--u-ora-bg);color:var(--u-ora-tx)}
-.rk-fi.u-semana .rk-fi-d{background:var(--u-yel-bg);color:var(--u-yel-tx)}
-.rk-fi-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.rk-fi-tx b{font-size:12.5px;font-weight:600;color:var(--t);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rk-fi-tx>span{font-size:11.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-fi-tx .rk-fi-meta{font-size:11px;color:var(--t3)}
-.rk-fi.u-atrasado .rk-fi-meta,.rk-fi.u-hoje .rk-fi-meta{color:var(--u-red-tx);font-weight:600}
+.rk-fi-d small{font-size:10px;font-weight:600;margin-top:2px;color:inherit;opacity:.8}
+.rk-fi.u-atrasado .rk-fi-d,.rk-fi.u-hoje .rk-fi-d{background:var(--red);color:#fff}
+.rk-fi.u-amanha .rk-fi-d,.rk-fi.u-semana .rk-fi-d{background:var(--amber-bg);color:var(--amber-hi)}
+.rk-fi-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rk-fi-tx b{font-size:13px;font-weight:600;color:var(--t);line-height:1.32;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rk-fi-tx>span{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-fi.u-atrasado .rk-fi-q,.rk-fi.u-hoje .rk-fi-q{color:var(--red-hi);font-weight:600}
+.rk-fi.u-amanha .rk-fi-q{color:var(--amber-hi);font-weight:600}
 .rk-f-vazio{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:34px 18px;font-size:12.5px;color:var(--t3)}
-.rk-f-vazio i{font-size:26px;color:var(--green)}
+.rk-f-vazio i{font-size:24px;color:var(--green)}
 .rk-ico{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--t3);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
 .rk-ico:hover{background:var(--surface3);color:var(--navy)}
+
+/* ─── indicador discreto de cópia offline (cabeçalho global) ─── */
+.faixa-offline.on{display:none}
+.save-status.offline{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;cursor:pointer;
+  background:var(--amber-bg);color:var(--amber-hi);font-weight:600;border:1px solid rgba(169,116,27,.25)}
+.save-status.offline i{font-size:14px}
+.save-status.offline:hover{border-color:rgba(169,116,27,.5)}
+.faixa-offline.aberta{display:flex;position:fixed;top:calc(var(--cb-h) + 6px);right:16px;z-index:450;max-width:380px;padding:12px 14px;
+  border:1px solid rgba(169,116,27,.3);border-radius:10px;background:#fffaf0;box-shadow:var(--shadow-pop);line-height:1.5;align-items:flex-start}
+.faixa-offline.aberta i{font-size:18px;margin-top:1px}
 
 /* ─── painel da tarefa (gaveta) ─── */
 .rk-veu{display:none}
@@ -2464,7 +2492,7 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-g-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:10px}
 .rk-g-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .rk-g-campo.larga{grid-column:1/-1}
-.rk-g-campo label{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rk-g-campo label{font-size:12px;font-weight:500;color:var(--t3);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .rk-g-campo label small{text-transform:none;letter-spacing:0;font-weight:600;font-size:11px}
 .rk-g-campo label em{font-style:normal;text-transform:none;letter-spacing:0;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:5px;background:var(--u-neu-bg);color:var(--u-neu-tx)}
 .rk-g-campo label em.u-atrasado,.rk-g-campo label em.u-hoje{background:var(--u-red-bg);color:var(--u-red-tx)}
@@ -2542,14 +2570,10 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 .rk-tab{min-width:980px}
 .rk-tr{display:grid;grid-template-columns:42px minmax(260px,2.6fr) 140px 150px 150px 98px 118px 118px;align-items:center;gap:0 10px;padding:0 14px 0 10px}
 .rk-thead{position:sticky;top:0;background:var(--surface2);border-bottom:1px solid var(--border);height:38px;z-index:1}
-.rk-th{border:none;background:transparent;font-family:var(--font-sans);font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+.rk-th{border:none;background:transparent;font-family:var(--font-sans);font-size:12px;font-weight:600;
   color:var(--t3);cursor:pointer;text-align:left;padding:0;display:inline-flex;align-items:center;gap:4px;height:100%}
 .rk-th:hover,.rk-th.on{color:var(--navy)}
 .rk-lin{position:relative;min-height:52px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;font-size:12.5px;color:var(--t2)}
-.rk-lin::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:transparent}
-.rk-lin.u-atrasado::before,.rk-lin.u-hoje::before{background:var(--u-red)}
-.rk-lin.u-amanha::before{background:var(--u-ora)}
-.rk-lin.u-semana::before{background:var(--u-yel)}
 .rk-lin:hover{background:var(--surface2)}
 .rk-lin.sel{background:#eef1f6}
 .rk-lin .rk-ck{margin-left:4px}
@@ -2636,41 +2660,44 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
 #view-rotina .rot-painel{max-width:1300px}
 
 /* ─── responsivo ─── */
-@media (max-width:1380px){
-  .rk-lateral{flex-basis:270px}
-  .rk-busca{width:230px}
+@media (max-width:1440px){
+  .rk-ind{padding:0 8px}
 }
-@media (max-width:1180px){
-  .rk-topo-dir{margin-left:0;width:100%}
-  .rk-busca{flex:1;width:auto}
+@media (max-width:1280px){
+  .rk-busca{width:200px}
+  .rk-busca:focus-within{width:240px}
+  .rk-lateral{flex-basis:288px}
 }
-@media (max-width:1100px){
-  .rk-area-quadro{flex-direction:column;height:auto;min-height:0}
-  .rk-quadro{height:var(--rk-alt,70vh);min-height:440px;flex:none}
-  .rk-lateral{flex:none;max-height:420px}
+@media (max-width:1140px){
+  .rk-topo{flex-wrap:wrap;row-gap:10px}
+  .rk-barra{flex-wrap:wrap;row-gap:8px}
+  .rk-ferramentas{margin-left:0}
+}
+@media (max-width:1000px){
+  .rk-lateral.on{position:fixed;top:var(--cb-h);right:0;bottom:0;width:min(360px,100vw);z-index:330;border-radius:0;box-shadow:var(--shadow-pop)}
 }
 @media (max-width:900px){
   .rk-veu{position:fixed;inset:0;z-index:340;background:rgba(14,26,46,.35)}
   .rk-veu.on{display:block}
-  .rk-filtros-campos{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-  .rk-filtros-campos::-webkit-scrollbar{display:none}
-  .rk-sel,.rk-tog{flex-shrink:0}
-  .rk-fil-sep{display:none}
 }
 @media (max-width:760px){
-  #view-rotina{padding:16px 14px 24px}
-  .rk-topo{gap:10px}
-  .rk-topo h1{font-size:22px}
-  .rk-abas{width:100%}
-  .rk-nova span{display:none}
-  .rk-col{flex:0 0 84vw;max-width:none;scroll-snap-align:start}
+  #view-rotina{padding:12px 12px 16px}
+  .rk-topo h1{font-size:20px}
+  .rk-abas{order:3;width:100%;overflow-x:auto;scrollbar-width:none}
+  .rk-abas::-webkit-scrollbar{display:none}
+  .rk-topo-dir{margin-left:auto}
+  .rk-busca{width:150px}
+  .rk-busca:focus-within{width:180px}
+  .rk-busca kbd,.rk-nova span{display:none}
+  .rk-nova{padding:0 10px}
+  .rk-indicadores{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
+  .rk-ferramentas{width:100%;overflow-x:auto;scrollbar-width:none}
+  .rk-pop-filtros{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:70vh;overflow:auto}
+  .rk-pf-grade,.rk-pf-chks{grid-template-columns:1fr}
+  .rk-col{flex:0 0 86vw;max-width:none;scroll-snap-align:start}
   .rk-quadro{scroll-snap-type:x mandatory}
-  .rk-col-config{display:none}
   .rk-gaveta{width:100vw}
   .rk-g-grade{grid-template-columns:1fr}
-  .rk-ind{height:30px;padding:0 9px 0 8px;font-size:11.5px;gap:5px}
-  .rk-ind b{font-size:13.5px}
-  .rk-bt-lateral span{display:none}
   .rk-cal-grade.mes .rk-cal-dia{min-height:74px;padding:4px 3px}
   .rk-cal-grade.mes .rk-cal-it>span:last-child,.rk-cal-grade.mes .rk-cal-it time{display:none}
   .rk-cal-grade.mes .rk-cal-it{justify-content:center;padding:2px}
@@ -2678,6 +2705,7 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
   .rk-cal-grade.semana .rk-cal-dia{min-height:0;border-right:none}
   .rk-cal-sem.semana{display:none}
   .rk-cal-leg{display:none}
+  .faixa-offline.aberta{left:12px;right:12px;max-width:none}
 }
 /* ═══════════════════════════════════════════════════════════
    ASSESSORIAS — contratos de assessoria mensal
@@ -2937,14 +2965,14 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
     <div class="cb-trilha"><span>BGL</span><i class="ti ti-chevron-right"></i><b id="cb-titulo">Visão geral</b></div>
     <div class="cb-espaco"></div>
     <button class="cb-busca" onclick="abrirPaleta()"><i class="ti ti-search"></i><span>Buscar clientes, processos, leads…</span><kbd>Ctrl K</kbd></button>
-    <span class="save-status" id="sync-status"></span>
+    <span class="save-status" id="sync-status" onclick="alternarDetalheOffline(event)"></span>
     <button class="cb-ico" id="btn-eye" onclick="toggleMoney()" title="Ocultar/mostrar valores"><i class="ti ti-eye"></i></button>
     <button class="cb-ico" id="btn-sino" onclick="abrirNotificacoes()" title="Notificações — tarefas atrasadas"><i class="ti ti-bell"></i><span class="sino-badge" id="sino-badge" style="display:none">0</span></button>
     <button class="cb-novo" onclick="abrirPaleta('acoes')"><i class="ti ti-plus"></i><span>Novo</span></button>
   </header>
 
   <!-- Faixa mostrada só quando a página é uma cópia de segurança aberta do computador -->
-  <div class="faixa-offline" id="faixa-offline">
+  <div class="faixa-offline" id="faixa-offline" role="dialog" aria-label="Cópia de segurança offline">
     <i class="ti ti-device-floppy"></i>
     <span id="faixa-offline-txt">Cópia de segurança — os dados desta tela vieram do arquivo de backup e nada aqui é salvo na nuvem.</span>
   </div>
@@ -3674,22 +3702,12 @@ body.rk-arrastando .rk-col{border-color:var(--border-med)}
         <h1>Rotina</h1>
         <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualizações da rotina"></nav>
         <div class="rk-topo-dir">
-          <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefa, cliente, processo…  ( / )" oninput="buscaRotina(this.value)" autocomplete="off"></label>
-          <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i>Nova tarefa</button>
+          <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefas" oninput="buscaRotina(this.value)" autocomplete="off"><kbd>/</kbd></label>
+          <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i><span>Nova tarefa</span></button>
         </div>
       </div>
-
-      <div class="rk-barra">
-        <div class="rk-indicadores" id="rk-indicadores"></div>
-        <button type="button" class="rk-bt-lateral" id="rk-bt-lateral" onclick="rkAlternarLateral()" title="Mostrar/ocultar o painel de prazos fatais"><i class="ti ti-flag"></i><span>Prazos fatais</span></button>
-      </div>
-
-      <div id="rotina-avisos"></div>
-
-      <div class="rk-filtros" id="rk-filtros">
-        <div class="rk-filtros-campos" id="rk-filtros-campos"></div>
-        <div class="rk-chips" id="rk-chips"></div>
-      </div>
+      <div class="rk-barra" id="rk-barra"></div>
+      <div class="rk-chips" id="rk-chips" style="display:none"></div>
 
       <div class="rk-area-quadro" id="rk-area-quadro">
         <div class="rk-quadro" id="rk-quadro"></div>
@@ -5158,8 +5176,9 @@ async function lerDB(){
 function marcarSync(estado){
   const el=document.getElementById('sync-status');
   if(!el)return;
+  el.classList.toggle('offline',estado==='offline');
   if(estado==='ok'){el.textContent='Sincronizado ✓';el.style.color='var(--green-hi)';}
-  else if(estado==='offline'){el.textContent='Cópia offline — não salva';el.style.color='var(--amber)';}
+  else if(estado==='offline'){el.innerHTML='<i class="ti ti-device-floppy"></i>Cópia offline';el.style.color='';el.title='Cópia de segurança: nada é salvo na nuvem. Clique para ver os detalhes.';}
   else if(estado==='salvando'){el.textContent='Salvando…';el.style.color='var(--silver-light)';}
   else{el.textContent='Erro ao sincronizar';el.style.color='var(--red-hi)';}
   if(estado==='ok')setTimeout(()=>{if(el.textContent==='Sincronizado ✓')el.textContent='';},2500);
@@ -6473,18 +6492,32 @@ function esquecerDispositivo(){
   fecharOverlay('overlay-backup');
   logout();
 }
-// faixa de aviso quando a página aberta é um arquivo de cópia de segurança
+// cópia de segurança aberta do computador: um indicador discreto no
+// cabeçalho ("Cópia offline"); os detalhes abrem num balão ao clicar,
+// em vez de uma faixa fixa ocupando o topo de todas as telas
 function aplicarModoOffline(){
   const faixa=document.getElementById('faixa-offline');
   if(!faixa)return;
-  faixa.classList.toggle('on',!!MODO_OFFLINE);
+  faixa.classList.remove('on','aberta');
+  document.body.classList.toggle('modo-offline',!!MODO_OFFLINE);
   if(!MODO_OFFLINE)return;
+  marcarSync('offline');
   const meta=(dadosEmbutidos()||{}).meta||{};
   const quando=meta.geradoEmTexto||(meta.geradoEm?new Date(meta.geradoEm).toLocaleString('pt-BR'):'data desconhecida');
   document.getElementById('faixa-offline-txt').textContent=
     'Cópia de segurança de '+quando+' — os dados desta tela vieram do próprio arquivo. '+
     'Você pode consultar e imprimir tudo, mas nada é salvo na nuvem.';
 }
+function alternarDetalheOffline(e){
+  if(!MODO_OFFLINE)return;
+  if(e)e.stopPropagation();
+  const f=document.getElementById('faixa-offline');
+  if(f)f.classList.toggle('aberta');
+}
+document.addEventListener('mousedown',e=>{
+  const f=document.getElementById('faixa-offline');
+  if(f&&f.classList.contains('aberta')&&!f.contains(e.target)&&!(e.target.closest&&e.target.closest('#sync-status')))f.classList.remove('aberta');
+});
 document.getElementById('inp-p').addEventListener('keydown',e=>{if(e.key==='Enter')tentarLogin()});
 document.getElementById('inp-u').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('inp-p').focus()});
 
@@ -9068,7 +9101,7 @@ let rotinaPref=(()=>{try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF)
 let rotinaBusca='', rotSel=null;
 // filtros: valem só enquanto a página está aberta, de propósito — um filtro
 // esquecido de ontem não pode esconder tarefa hoje
-const RK_FILTRO_VAZIO={resp:'',cli:'',proc:'',tipo:'',etapa:'',prio:'',periodo:'',atrasadas:false,fatais:false,semResp:false,semPrazo:false};
+const RK_FILTRO_VAZIO={resp:'',cli:'',proc:'',tipo:'',etapa:'',prio:'',periodo:'',atrasadas:false,fatais:false,semResp:false,semPrazo:false,conferir:false};
 let rkF={...RK_FILTRO_VAZIO};
 let rkCalRef='', rkFatalDias=30, rkListaLimite=200, rkColLimite={}, rkAddCol=null, rkFocoChecklist=false, rkFocoComentario=false, rkDrag=null;
 const RK_CONCL_DIAS=14;     // concluídas recentes que ficam visíveis no quadro
@@ -9078,7 +9111,8 @@ function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF,JSON.stringi
 const RK_ABAS=['quadro','mesa','lista','calendario','projetos','desempenho','recados'];
 function rkAba(){return RK_ABAS.includes(rotinaPref.aba)?rotinaPref.aba:'quadro'}
 function rkOrdem(){return ['prazo','fatal','prioridade','recentes','titulo'].includes(rotinaPref.ordem)?rotinaPref.ordem:'prazo'}
-function rkLateral(){return rotinaPref.lateral!==false}
+// painel de prazos fatais: retrátil e fechado por padrão (o quadro usa a largura toda)
+function rkLateral(){return rotinaPref.fatais===true}
 function rkCalModo(){const m=rotinaPref.calModo;return m==='semana'||m==='mes'?m:(window.innerWidth<760?'semana':'mes')}
 
 // ─── COLUNAS ──────────────────────────────────────────────
@@ -9209,6 +9243,7 @@ function rkPassaFiltros(t,q,ignorar){
   if(f.atrasadas&&!tarefaAtrasada(t))return false;
   if(f.fatais&&!t.prazoFatal)return false;
   if(f.semPrazo&&(t.prazo||t.prazoFatal))return false;
+  if(f.conferir&&!t.conferir)return false;
   if(f.periodo){
     const fx=rkPeriodoFaixa(f.periodo);
     const datas=f.fatais?[t.prazoFatal]:[t.prazo,t.prazoFatal];
@@ -9230,6 +9265,7 @@ function rkFiltrosAtivos(){
   if(f.atrasadas)out.push(['atrasadas','Atrasadas']);
   if(f.fatais)out.push(['fatais','Com prazo fatal']);
   if(f.semPrazo)out.push(['semPrazo','Sem prazo']);
+  if(f.conferir)out.push(['conferir','A conferir (DJEN)']);
   return out;
 }
 function rkSetFiltro(k,v){
@@ -9304,7 +9340,7 @@ function filtroHorizonte(h){mudarVisaoRotina(h)}
 function irParaDesempenho(){mudarAbaRotina('desempenho')}
 function buscaRotina(v){rotinaBusca=v;rkColLimite={};renderRotina();}
 function rkOrdenar(v){rotinaPref.ordem=v;salvarPrefRotina();renderRotina();}
-function rkAlternarLateral(){rotinaPref.lateral=!rkLateral();salvarPrefRotina();renderRotina();}
+function rkAlternarLateral(){rotinaPref.fatais=!rkLateral();salvarPrefRotina();renderRotina();}
 function abrirConcluidasRotina(){rkF={...RK_FILTRO_VAZIO,etapa:'concluido'};mudarAbaRotina('lista');}
 
 // abre um lead diretamente a partir de uma tarefa
@@ -9315,22 +9351,22 @@ function abrirLeadDeTarefa(leadId,leadMod){
 }
 
 // ─── RENDER PRINCIPAL ─────────────────────────────────────
+// Tela em três faixas finas antes do quadro: (1) título, visualizações,
+// busca e nova tarefa; (2) indicadores-atalho à esquerda e, à direita,
+// responsável, filtros (popover), ordenação e o botão do painel de prazos
+// fatais; (3) só quando há recorte ativo, as etiquetas removíveis.
+// O resto da altura é do quadro.
+let rkPopFiltros=false, rkPopMais=false;
 function renderRotina(){
   const view=document.getElementById('view-rotina');
   if(!view||!DB)return;
   const aba=rkAba();
   const escopo=rkEscopo();
   const q=semAcento(rotinaBusca.trim());
+  const ehTarefas=['quadro','mesa','lista','calendario'].includes(aba);
 
   renderAbasRotina(aba);
-  renderIndicadoresRotina(escopo);
-  renderAvisosRotina();
-
-  const ehTarefas=['quadro','mesa','lista','calendario'].includes(aba);
-  const filtros=document.getElementById('rk-filtros');
-  if(filtros)filtros.style.display=ehTarefas?'':'none';
-  if(ehTarefas)renderFiltrosRotina(escopo,q);
-  else{const c=document.getElementById('rk-chips');if(c)c.innerHTML='';}
+  renderBarraRotina(escopo,q,ehTarefas);
 
   const areas={quadro:'rk-area-quadro',lista:'rk-area-lista',calendario:'rk-area-cal'};
   const atual=aba==='mesa'?'quadro':aba;
@@ -9340,8 +9376,6 @@ function renderRotina(){
     pan.classList.toggle('on',!ehTarefas);
     ['desempenho','projetos','recados'].forEach(k=>{const el=document.getElementById('painel-'+k);if(el)el.classList.toggle('on',k===aba);});
   }
-  const bl=document.getElementById('rk-bt-lateral');
-  if(bl)bl.style.display=atual==='quadro'?'':'none';
   if(atual==='quadro')renderQuadroRotina(escopo,q);
   else if(atual==='lista')renderListaRotina(escopo,q);
   else if(atual==='calendario')renderCalendarioRotina(escopo,q);
@@ -9352,93 +9386,146 @@ function renderRotina(){
   renderDesempenhoRotina();
 }
 
+const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message'}};
 function renderAbasRotina(aba){
   const el=document.getElementById('rk-abas');
   if(!el)return;
   const eu=EU&&EU.nome;
   const nMesa=eu?DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido'&&tarefaDaPessoa(t,eu)).length:0;
   const nProj=typeof projetosEmAndamento==='function'?projetosEmAndamento().length:0;
-  const b=(k,ico,lbl,n)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-aba ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')"><i class="ti ti-${ico}"></i><span>${lbl}</span>${n?`<em>${n}</em>`:''}</button>`;
-  el.innerHTML=b('quadro','layout-kanban','Quadro')+b('mesa','user-check','Minha mesa',nMesa)+b('lista','list-details','Lista')+b('calendario','calendar-month','Calendário')
-    +'<span class="rk-aba-sep"></span>'
-    +b('projetos','rocket','Projetos',nProj)+b('desempenho','trending-up','Cumprimento')+b('recados','message','Recados');
+  const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
+  const b=(k,lbl,n)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-aba ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')">${lbl}${n?`<em>${n}</em>`:''}</button>`;
+  const item=(acao,ico,lbl,extra,on)=>`<button type="button" class="rk-menu-it ${on?'on':''}" onclick="rkFecharPops();${acao}"><i class="ti ti-${ico}"></i><span>${lbl}</span>${extra||''}</button>`;
+  const painel=RK_PAINEIS[aba];
+  el.innerHTML=b('quadro','Quadro')+b('mesa','Minha mesa',nMesa)+b('lista','Lista')+b('calendario','Calendário')
+    +(painel?`<button type="button" class="rk-aba on" aria-selected="true"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</button>`:'')
+    +`<span class="rk-pop-wrap">
+        <button type="button" class="rk-aba rk-aba-mais ${rkPopMais?'aberto':''}" onclick="rkAlternarPop('mais',event)" title="Projetos, cumprimento de prazos, recados e ajustes do quadro" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+        <div class="rk-pop rk-menu ${rkPopMais?'on':''}" id="rk-pop-mais" role="menu">
+          ${item(`mudarAbaRotina('projetos')`,'rocket','Projetos em andamento',nProj?`<em>${nProj}</em>`:'',aba==='projetos')}
+          ${item(`mudarAbaRotina('desempenho')`,'trending-up','Cumprimento de prazos','',aba==='desempenho')}
+          ${item(`mudarAbaRotina('recados')`,'message','Recados do escritório','',aba==='recados')}
+          <hr>
+          ${item(`abrirPainelPublicacoes('revisar')`,'news','Publicações do DJEN',nPub?`<em class="amb">${nPub}</em>`:'')}
+          ${item(`abrirConcluidasRotina()`,'history','Histórico de concluídas','')}
+          ${item(`abrirConfigColunas()`,'adjustments-horizontal','Colunas do quadro','')}
+        </div>
+      </span>`;
 }
 
-function renderIndicadoresRotina(escopo){
-  const el=document.getElementById('rk-indicadores');
+// faixa 2: indicadores + ferramentas (ou o "voltar" dos painéis)
+function renderBarraRotina(escopo,q,ehTarefas){
+  const el=document.getElementById('rk-barra');
+  const chips=document.getElementById('rk-chips');
   if(!el)return;
+  if(!ehTarefas){
+    const p=RK_PAINEIS[rkAba()]||{};
+    el.innerHTML=`<button type="button" class="rk-voltar" onclick="mudarAbaRotina('quadro')"><i class="ti ti-arrow-left"></i>Voltar ao quadro</button><span class="rk-voltar-tt">${esc(p.lbl||'')}</span>`;
+    if(chips)chips.innerHTML='';
+    return;
+  }
   const abertas=escopo.filter(t=>t.status!=='concluido');
   const h=hojeISO(), fim7=isoAdd(h,7);
   const nAtr=abertas.filter(tarefaAtrasada).length;
   const nAnd=abertas.filter(t=>colunaDaTarefa(t)==='andamento').length;
   const nRev=abertas.filter(t=>revPendenteRevisor(t)).length;
   const nFat=abertas.filter(t=>t.prazoFatal&&t.prazoFatal>=h&&t.prazoFatal<=fim7).length;
-  const proxF=abertas.filter(t=>t.prazoFatal&&t.prazoFatal>=h).sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:1)[0];
-  const ind=(k,cls,ico,n,lbl,dica)=>`<button type="button" class="rk-ind ${cls} ${n?'':'zero'} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}">
-      <i class="ti ti-${ico}"></i><b>${n}</b><span>${lbl}</span></button>`;
-  el.innerHTML=ind('atrasadas','vermelho','alert-triangle',nAtr,'atrasada'+(nAtr===1?'':'s'),'Tarefas abertas com prazo interno ou fatal vencido')
-    +ind('andamento','azul','player-play',nAnd,'em andamento','Tarefas na coluna Em andamento')
-    +ind('revisao','roxo','eye',nRev,'aguardando revisão','Enviadas ao outro sócio e ainda sem revisão/aprovação')
-    +ind('fatais','fatal','flag',nFat,'fata'+(nFat===1?'l':'is')+' em 7 dias',proxF?'Próximo prazo fatal: '+fmtDataSem(proxF.prazoFatal)+' · '+proxF.titulo:'Nenhum prazo fatal à frente');
-}
-
-function renderAvisosRotina(){
-  const el=document.getElementById('rotina-avisos');
-  if(!el)return;
-  let h='';
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
   const nConf=tarefasConferir().length;
-  if(nPub)h+=`<div class="rk-aviso"><i class="ti ti-news"></i><span><b>${nPub} publicaç${nPub>1?'ões':'ão'} do DJEN para revisar.</b>${nConf?' '+nConf+' prazo'+(nConf>1?'s':'')+' já calculado'+(nConf>1?'s':'')+' aguarda'+(nConf>1?'m':'')+' conferência.':''}</span><button class="btn-sec" onclick="abrirPainelPublicacoes('revisar')">Revisar publicações</button></div>`;
-  else if(nConf)h+=`<div class="rk-aviso"><i class="ti ti-alert-triangle"></i><span><b>${nConf} prazo${nConf>1?'s':''} ou audiência${nConf>1?'s':''}</b> lido${nConf>1?'s':''} do DJEN aguardando conferência — marcados “conferir” nos cartões.</span></div>`;
-  el.innerHTML=h;
+  const ind=(k,cls,ico,n,lbl,dica)=>`<button type="button" class="rk-ind ${cls} ${n?'tem':''} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}"><i class="ti ti-${ico}"></i><b>${n}</b>${lbl}</button>`;
+  let djen='';
+  if(nPub)djen=`<button type="button" class="rk-ind djen tem" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i><b>${nPub}</b>DJEN</button>`;
+  else if(nConf)djen=`<button type="button" class="rk-ind djen tem ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i><b>${nConf}</b>a conferir</button>`;
+
+  const nAtivos=rkFiltrosAtivos().filter(([k])=>k!=='resp').length;
+  const ord=rkOrdem();
+  const ORD=[['prazo','Prazo'],['fatal','Prazo fatal'],['prioridade','Prioridade'],['recentes','Recentes'],['titulo','Título']];
+  const nFatPainel=abertas.filter(t=>t.prazoFatal&&t.prazoFatal<=isoAdd(h,30)).length;
+  const fatVenc=abertas.some(t=>t.prazoFatal&&t.prazoFatal<h);
+  el.innerHTML=`<div class="rk-indicadores">
+      ${ind('atrasadas','vermelho','alert-triangle',nAtr,'atrasada'+(nAtr===1?'':'s'),'Tarefas abertas com prazo interno ou fatal vencido')}
+      ${ind('andamento','','player-play',nAnd,'em andamento','Tarefas na coluna Em andamento')}
+      ${ind('revisao','','eye',nRev,'em revisão','Enviadas ao outro sócio e ainda sem revisão ou aprovação')}
+      ${ind('fatais','ambar','flag',nFat,'fata'+(nFat===1?'l':'is')+' em 7 dias','Prazos fatais de hoje até '+fmtDataCurta(fim7))}
+      ${djen}
+    </div>
+    <div class="rk-ferramentas">
+      <label class="rk-ctl ${rkF.resp?'on':''}" title="Filtrar por responsável"><i class="ti ti-user"></i>
+        <select onchange="rkSetFiltro('resp',this.value)"><option value="">Todos</option>${RESP.map(r=>`<option${rkF.resp===r?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
+      <span class="rk-pop-wrap">
+        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop('filtros',event)" aria-haspopup="dialog"><i class="ti ti-adjustments-horizontal"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
+        <div class="rk-pop rk-pop-filtros ${rkPopFiltros?'on':''}" id="rk-pop-filtros" role="dialog" aria-label="Filtros">${popFiltrosHTML(escopo,q)}</div>
+      </span>
+      ${rkAba()==='lista'||rkAba()==='calendario'?'':`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
+        <select onchange="rkOrdenar(this.value)">${ORD.map(([k,l])=>`<option value="${k}"${ord===k?' selected':''}>${l}</option>`).join('')}</select></label>
+      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica">
+        <i class="ti ti-flag"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`}
+    </div>`;
+
+  // faixa 3: só existe quando algo está recortando a visão
+  if(!chips)return;
+  const ativos=rkFiltrosAtivos();
+  if(!ativos.length&&!q){chips.innerHTML='';chips.style.display='none';return;}
+  chips.style.display='';
+  const total=abertas.length;
+  const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)&&t.status!=='concluido').length;
+  chips.innerHTML=`<span class="rk-cont"><b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}</span>`
+    +ativos.map(([k,l])=>`<button type="button" class="rk-chip" onclick="rkLimparFiltro('${k}')" title="Remover este filtro">${esc(l)}<i class="ti ti-x"></i></button>`).join('')
+    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca">“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
+    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar tudo</button>`;
 }
 
-// ─── BARRA DE FILTROS ─────────────────────────────────────
-function renderFiltrosRotina(escopo,q){
-  const el=document.getElementById('rk-filtros-campos');
-  if(!el)return;
+// conteúdo do popover de filtros: os recortes menos usados no dia a dia
+function popFiltrosHTML(escopo,q){
   const f=rkF;
   const usados=escopo.filter(t=>t.status!=='concluido'||f.etapa==='concluido'||f.etapa==='todas');
   const cids=[...new Set(usados.map(t=>t.cid).filter(Boolean))];
   const clientes=ordenarPorNome(cids.map(id=>DB.clientes.find(c=>c.id===id)).filter(Boolean));
   const pids=[...new Set(usados.filter(t=>!f.cli||t.cid===f.cli).map(t=>t.pid).filter(Boolean))];
   const procs=pids.map(processoPorId).filter(Boolean).sort((a,b)=>String(a.numCNJ||a.num).localeCompare(String(b.numCNJ||b.num)));
-  const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
-  const sel=(k,rot,opcoes,ico)=>`<label class="rk-sel ${f[k]?'on':''}" title="${esc(rot)}"><i class="ti ti-${ico}"></i>
-      <select onchange="rkSetFiltro('${k}',this.value)">${opcoes}</select></label>`;
-  const tog=(k,lbl,ico)=>`<button type="button" class="rk-tog ${f[k]?'on':''}" onclick="rkSetFiltro('${k}')"><i class="ti ti-${ico}"></i>${lbl}</button>`;
-  const ord=rkOrdem();
-  el.innerHTML=
-    sel('resp','Responsável',opt('','Responsável: todos',!f.resp)+RESP.map(r=>opt(r,r,f.resp===r)).join(''),'user')
-   +sel('cli','Cliente',opt('','Cliente: todos',!f.cli)+clientes.map(c=>opt(c.id,c.curto||c.nome,f.cli===c.id)).join(''),'users')
-   +sel('proc','Processo',opt('','Processo: todos',!f.proc)+procs.map(p=>opt(p.id,(p.numCNJ||p.num)+(p.ativo?' · '+p.ativo:''),f.proc===p.id)).join(''),'gavel')
-   +sel('tipo','Categoria',opt('','Categoria: todas',!f.tipo)+tiposTarefa().filter(x=>x.key!=='followup').map(x=>opt(x.key,x.lbl,f.tipo===x.key)).join(''),'tag')
-   +sel('etapa','Etapa',opt('','Etapa: abertas',!f.etapa)+colunasRotina().map(c=>opt(c.key,c.lbl,f.etapa===c.key)).join('')+opt('todas','Todas, inclusive concluídas',f.etapa==='todas'),'columns-3')
-   +sel('prio','Prioridade',opt('','Prioridade: todas',!f.prio)+PRIORIDADES.map(p=>opt(p.k||'normal',p.lbl,f.prio===(p.k||'normal'))).join(''),'flag-3')
-   +sel('periodo','Período do prazo',opt('','Período: qualquer',!f.periodo)+RK_PERIODOS.map(p=>opt(p.k,p.lbl,f.periodo===p.k)).join(''),'calendar-event')
-   +tog('atrasadas','Atrasadas','alert-triangle')
-   +tog('fatais','Prazo fatal','flag')
-   +tog('semResp','Sem responsável','user-question')
-   +tog('semPrazo','Sem prazo','calendar-off')
-   +`<span class="rk-fil-sep"></span>
-    <label class="rk-sel rk-ordem" title="Ordenar os cartões"><i class="ti ti-arrows-sort"></i>
-      <select onchange="rkOrdenar(this.value)">${[['prazo','Ordenar: prazo mais próximo'],['fatal','Ordenar: prazo fatal'],['prioridade','Ordenar: prioridade'],['recentes','Ordenar: mais recentes'],['titulo','Ordenar: título']].map(([k,l])=>opt(k,l,ord===k)).join('')}</select></label>`;
-
-  // chips dos filtros ativos + contagem
-  const chips=document.getElementById('rk-chips');
-  if(!chips)return;
-  const ativos=rkFiltrosAtivos();
-  const abertasTotal=escopo.filter(t=>t.status!=='concluido').length;
+  const opt=(v,l,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(l)}</option>`;
+  const campo=(k,lbl,ops)=>`<label class="rk-pf-campo ${f[k]?'on':''}"><span>${lbl}</span><select onchange="rkSetFiltro('${k}',this.value)">${ops}</select></label>`;
+  const chk=(k,lbl,dica)=>`<label class="rk-pf-chk" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><span>${lbl}</span></label>`;
   const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)).length;
-  if(!ativos.length&&!q){
-    chips.innerHTML=`<span class="rk-cont"><b>${abertasTotal}</b> tarefa${abertasTotal===1?'':'s'} aberta${abertasTotal===1?'':'s'}${rkAba()==='mesa'?' na sua mesa':''} · todas visíveis, sem recorte de data</span>`;
-    return;
-  }
-  chips.innerHTML=`<span class="rk-cont"><b>${mostradas}</b> de ${abertasTotal} aberta${abertasTotal===1?'':'s'}</span>`
-    +ativos.map(([k,l])=>`<button type="button" class="rk-chip" onclick="rkLimparFiltro('${k}')" title="Remover este filtro">${esc(l)}<i class="ti ti-x"></i></button>`).join('')
-    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca">Busca: “${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
-    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()"><i class="ti ti-filter-off"></i>Ver todas as abertas</button>`;
+  return `<div class="rk-pf-grade">
+      ${campo('cli','Cliente',opt('','Todos',!f.cli)+clientes.map(c=>opt(c.id,c.curto||c.nome,f.cli===c.id)).join(''))}
+      ${campo('proc','Processo',opt('','Todos',!f.proc)+procs.map(p=>opt(p.id,(p.numCNJ||p.num)+(p.ativo?' · '+p.ativo:''),f.proc===p.id)).join(''))}
+      ${campo('tipo','Categoria',opt('','Todas',!f.tipo)+tiposTarefa().filter(x=>x.key!=='followup').map(x=>opt(x.key,x.lbl,f.tipo===x.key)).join(''))}
+      ${campo('etapa','Etapa',opt('','Abertas',!f.etapa)+colunasRotina().map(c=>opt(c.key,c.lbl,f.etapa===c.key)).join('')+opt('todas','Todas, inclusive concluídas',f.etapa==='todas'))}
+      ${campo('prio','Prioridade',opt('','Todas',!f.prio)+PRIORIDADES.map(p=>opt(p.k||'normal',p.lbl,f.prio===(p.k||'normal'))).join(''))}
+      ${campo('periodo','Prazo dentro de',opt('','Qualquer data',!f.periodo)+RK_PERIODOS.map(p=>opt(p.k,p.lbl,f.periodo===p.k)).join(''))}
+    </div>
+    <div class="rk-pf-chks">
+      ${chk('atrasadas','Atrasadas','Prazo interno ou fatal vencido')}
+      ${chk('fatais','Com prazo fatal','Só tarefas com prazo fatal processual')}
+      ${chk('semResp','Sem responsável','Tarefas ainda sem responsável definido')}
+      ${chk('semPrazo','Sem prazo','Tarefas sem prazo interno nem fatal')}
+      ${chk('conferir','A conferir (DJEN)','Prazos lidos do DJEN que ainda não foram conferidos')}
+    </div>
+    <div class="rk-pf-pe"><span><b>${mostradas}</b> tarefa${mostradas===1?'':'s'} no recorte</span>
+      <button type="button" class="rk-b0" onclick="rkLimparTudo()">Limpar</button>
+      <button type="button" class="rk-b1" onclick="rkFecharPops()">Pronto</button></div>`;
 }
+
+// popovers (filtros e menu "⋯"): ficam abertos entre um desenho e outro
+function rkAlternarPop(qual,ev){
+  if(ev)ev.stopPropagation();
+  const abrir=qual==='filtros'?!rkPopFiltros:!rkPopMais;
+  rkPopFiltros=qual==='filtros'&&abrir;
+  rkPopMais=qual==='mais'&&abrir;
+  rkSincronizarPops();
+}
+function rkFecharPops(){rkPopFiltros=false;rkPopMais=false;rkSincronizarPops();}
+function rkSincronizarPops(){
+  const pf=document.getElementById('rk-pop-filtros'), pm=document.getElementById('rk-pop-mais');
+  if(pf){pf.classList.toggle('on',rkPopFiltros);pf.previousElementSibling&&pf.previousElementSibling.classList.toggle('aberto',rkPopFiltros);}
+  if(pm){pm.classList.toggle('on',rkPopMais);pm.previousElementSibling&&pm.previousElementSibling.classList.toggle('aberto',rkPopMais);}
+}
+document.addEventListener('mousedown',e=>{
+  if(!rkPopFiltros&&!rkPopMais)return;
+  if(e.target.closest&&e.target.closest('.rk-pop-wrap'))return;
+  rkFecharPops();
+});
 function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';renderRotina();}
 
 // ─── QUADRO ──────────────────────────────────────────────
@@ -9463,6 +9550,7 @@ function renderQuadroRotina(escopo,q){
   });
   const visiveis=rkF.etapa&&rkF.etapa!=='todas'?cols.filter(c=>c.key===rkF.etapa):cols;
   el.classList.toggle('so-uma',visiveis.length===1);
+  const filtrado=!!(q||rkFiltrosAtivos().length);
   el.innerHTML=visiveis.map(c=>{
     let itens=mapa[c.key]||[];
     if(c.key==='concluido')itens=itens.sort((a,b)=>(b.concluidoEm||'')<(a.concluidoEm||'')?-1:1);
@@ -9471,36 +9559,33 @@ function renderQuadroRotina(escopo,q){
     const corpo=itens.slice(0,lim).map(cartaoRotinaHTML).join('');
     const resto=itens.length-lim;
     const podeCriar=c.key!=='concluido'&&c.key!=='revisao';
-    const nAtr=c.key!=='concluido'?itens.filter(tarefaAtrasada).length:0;
     let pe='';
     if(c.key==='concluido'){
-      pe=`<button type="button" class="rk-col-mais" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>itens.length?'Ver todas as '+totalConcl+' concluídas':'Abrir histórico de concluídas'}</button>`;
+      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>itens.length?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
     }else if(podeCriar){
       pe=rkAddCol===c.key
-        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="Título da tarefa…  Enter cria · Esc cancela" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
-           <div class="rk-add-bt"><button type="button" class="rk-b1" onclick="rkCriarNaColuna('${c.key}')">Criar</button><button type="button" class="rk-b0" onclick="rkFecharAdd()">Cancelar</button>
-           <span>${rkF.resp?'para '+esc(rkF.resp):EU&&RESP.includes(EU.nome)?'para '+esc(EU.nome):'sem responsável'}</span></div></div>`
+        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="Título da tarefa" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
+           <div class="rk-add-bt"><button type="button" class="rk-b1" onclick="rkCriarNaColuna('${c.key}')">Adicionar</button><button type="button" class="rk-b0" onclick="rkFecharAdd()">Cancelar</button>
+           <span>${rkF.resp?esc(rkF.resp):EU&&RESP.includes(EU.nome)?esc(EU.nome):'sem responsável'} · Enter</span></div></div>`
         :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><i class="ti ti-plus"></i>Adicionar tarefa</button>`;
     }
+    const n=itens.length;
     return `<section class="rk-col" data-col="${c.key}" style="--c:${c.cor}" ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')">
       <header class="rk-col-h" title="${esc(c.dica||'')}">
-        <span class="rk-col-dot"></span><b>${esc(c.lbl)}</b>
-        <span class="rk-col-n">${c.key==='concluido'&&rkF.etapa!=='concluido'?itens.length+'<small> · '+RK_CONCL_DIAS+'d</small>':itens.length}</span>
-        ${nAtr?`<span class="rk-col-atr" title="${nAtr} atrasada${nAtr>1?'s':''} nesta coluna"><i class="ti ti-alert-triangle"></i>${nAtr}</span>`:''}
-        ${podeCriar?`<button type="button" class="rk-col-plus" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa nesta coluna"><i class="ti ti-plus"></i></button>`:''}
+        <span class="rk-col-dot"></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
+        ${c.key==='concluido'&&rkF.etapa!=='concluido'?`<span class="rk-col-sub">${RK_CONCL_DIAS} dias</span>`:''}
+        ${podeCriar?`<button type="button" class="rk-col-plus" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
       </header>
-      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia">${c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias':q||rkFiltrosAtivos().length?'Nada com este filtro':'Nenhuma tarefa'}</div>`}
+      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia">${c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias':filtrado?'Nada neste recorte':'Nenhuma tarefa'}</div>`}
         ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}</div>
       <footer class="rk-col-pe">${pe}</footer>
     </section>`;
-  }).join('')+`<button type="button" class="rk-col-config" onclick="abrirConfigColunas()" title="Renomear, reordenar ou criar colunas"><i class="ti ti-adjustments-horizontal"></i><span>Colunas</span></button>`;
+  }).join('');
 
   if(lat){
-    lat.style.display=rkLateral()?'':'none';
-    if(rkLateral())lat.innerHTML=painelFataisHTML(escopo);
+    lat.classList.toggle('on',rkLateral());
+    lat.innerHTML=rkLateral()?painelFataisHTML(escopo):'';
   }
-  const bl=document.getElementById('rk-bt-lateral');
-  if(bl)bl.classList.toggle('on',rkLateral());
   rkFocoAdd();
   rkAjustarAltura();
   requestAnimationFrame(rkAjustarAltura);
@@ -9531,107 +9616,106 @@ window.addEventListener('resize',()=>{if(typeof telaAtiva==='function'&&telaAtiv
     .observe(v,{attributes:true,attributeFilter:['class']});
 })();
 
-function cartaoRotinaHTML(t){
-  const tp=tipoInfo(t.tipo), cli=t.cid&&DB.clientes.find(c=>c.id===t.cid), p=processoPorId(t.pid);
-  const done=t.status==='concluido', urg=urgTarefa(t), pri=prioInfo(t.prioridade);
-  const av=corResp(t.resp);
-  const selos=[];
-  if(t.prioridade==='urgente'||t.prioridade==='alta')selos.push(`<span class="rk-prio p-${t.prioridade}" title="Prioridade ${pri.lbl.toLowerCase()}"><i class="ti ti-flag-3-filled"></i>${pri.lbl}</span>`);
-  else if(t.prioridade==='baixa')selos.push(`<span class="rk-prio p-baixa" title="Prioridade baixa"><i class="ti ti-arrow-down"></i>Baixa</span>`);
-  if(t.prazoFatal&&!done)selos.push(`<span class="rk-selo-fatal" title="Tem prazo fatal processual">FATAL</span>`);
-  if(t.conferir&&!done)selos.push(`<span class="rk-selo-conf" title="Prazo lido do DJEN — confira antes de trabalhar nele"><i class="ti ti-alert-triangle"></i>conferir</span>`);
-
-  let datas='';
-  if(done){
+// Cartão enxuto: título, cliente, o prazo que mais importa e o responsável.
+// O prazo fatal, quando existe, é a data principal; o interno vira um texto
+// secundário. Categoria, processo, revisor e histórico ficam no painel da
+// tarefa. Os sinais restantes são ícones pequenos e neutros, com cor só
+// quando dizem algo (urgência, pendência, aprovação).
+function rkPrazoHTML(t){
+  if(t.status==='concluido'){
     const ci=conclusaoInfo(t);
-    datas=`<span class="rk-data ok" title="${esc(ci.titulo||'')}"><i class="ti ti-circle-check"></i>${esc(ci.txt.replace('✓ ','Concluída '))}</span>`;
-  }else{
-    if(t.prazo)datas+=`<span class="rk-data u-${urgDe(t.prazo)}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}"><i class="ti ti-calendar-event"></i><small>Interno</small>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
-    if(t.prazoFatal)datas+=`<span class="rk-data fatal u-${urgDe(t.prazoFatal)}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag"></i><small>Fatal</small>${esc(rotuloDia(t.prazoFatal))}</span>`;
-    if(!t.prazo&&!t.prazoFatal)datas=`<span class="rk-data vazio" title="Defina um prazo: tarefa sem data tende a ficar para depois"><i class="ti ti-calendar-off"></i>Sem prazo</span>`;
+    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-check"></i>${ci.data?fmtDataCurta(ci.data):'concluída'}</span>`;
   }
-
-  const ctx=[];
-  if(cli)ctx.push(`<span class="rk-cli">${esc(cli.curto||cli.nome)}</span>`);
-  if(p)ctx.push(`<span class="rk-proc">${esc(p.numCNJ||p.num||'processo sem número')}</span>`);
-  if(t.leadId)ctx.push('<span>lead</span>');
-
-  // rodapé: responsável, revisor, checklist, comentários
-  const pe=[];
-  pe.push(`<span class="rk-av ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}" title="${t.resp?'Responsável: '+esc(t.resp):'Sem responsável'}">${avatarResp(t.resp)}</span>`);
-  pe.push(t.resp?`<span class="rk-nome" title="Responsável pela execução">${esc(t.resp)}</span>`:'<span class="rk-semresp">sem responsável</span>');
-  if(t.revPede&&t.resp){
-    const quem=revisorDa(t), prox=revProximaAcao(t);
-    const cls=!prox?'ok':t.revEnviado?'aguarda':'';
-    const dica=(REV_PEDE_LBL[t.revPede]||'Revisão')+' por '+quem+' · '+(revEstadoLbl(t)||'');
-    pe.push(`<span class="rk-rev ${cls}" title="${esc(dica)}"><i class="ti ti-${!prox?'circle-check':'eye'}"></i><span class="rk-rev-n">${esc(quem)}</span></span>`);
+  const h=hojeISO();
+  if(t.prazoFatal){
+    const u=urgDe(t.prazoFatal);
+    let sec='';
+    if(t.prazo&&t.prazo!==t.prazoFatal){
+      const atr=t.prazo<h;
+      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}">interno ${esc(rotuloDia(t.prazo).toLowerCase())}</span>`;
+    }
+    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal ${esc(rotuloDia(t.prazoFatal).replace(/^(Hoje|Amanhã|Ontem)$/,m=>m.toLowerCase()))}</span>${sec}`;
+  }
+  if(t.prazo){
+    const u=urgDe(t.prazo);
+    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
+  }
+  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido">Sem prazo</span>`;
+}
+function cartaoRotinaHTML(t){
+  const cli=t.cid&&DB.clientes.find(c=>c.id===t.cid), p=processoPorId(t.pid);
+  const done=t.status==='concluido';
+  const av=corResp(t.resp);
+  const sinais=[];
+  if(!done){
+    if(t.prioridade==='urgente')sinais.push(`<i class="ti ti-flag-3-filled s-verm" title="Prioridade urgente"></i>`);
+    else if(t.prioridade==='alta')sinais.push(`<i class="ti ti-flag-3-filled s-amb" title="Prioridade alta"></i>`);
+    if(t.conferir)sinais.push(`<i class="ti ti-alert-circle s-amb" title="Prazo lido do DJEN — confira antes de trabalhar nele"></i>`);
+    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
+    if(t.revPede&&t.resp){
+      const prox=revProximaAcao(t), quem=revisorDa(t);
+      if(!prox)sinais.push(`<i class="ti ti-circle-check s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
+      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye ${EU&&EU.nome===quem?'s-azul':''}" title="${esc(EU&&EU.nome===quem?'Aguarda a sua '+(prox==='aprovar'?'aprovação':'revisão'):'Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
+    }
   }
   const et=etapasDe(t);
-  if(et.length){const f=et.filter(x=>x.feita).length;pe.push(`<span class="rk-mini ${f===et.length?'ok':''}" title="Checklist: ${f} de ${et.length}"><i class="ti ti-list-check"></i>${f}/${et.length}</span>`);}
+  if(et.length&&!done){const f=et.filter(x=>x.feita).length;sinais.push(`<span class="rk-sn ${f===et.length?'s-verde':''}" title="Checklist: ${f} de ${et.length}"><i class="ti ti-list-check"></i>${f}/${et.length}</span>`);}
   const nc=Array.isArray(t.comentarios)?t.comentarios.length:0;
-  if(nc)pe.push(`<span class="rk-mini" title="${nc} comentário${nc>1?'s':''}"><i class="ti ti-message-circle"></i>${nc}</span>`);
-  if(t.adiamentos&&!done)pe.push(`<span class="rk-mini" title="Adiada ${t.adiamentos}x${t.prazoOriginal?' · data original '+fmtData(t.prazoOriginal):''}"><i class="ti ti-arrow-forward"></i>${t.adiamentos}x</span>`);
-
-  // linha de estado do fluxo (o que falta acontecer)
-  let estado='';
-  if(!done&&t.revPede&&t.resp){
-    const prox=revProximaAcao(t), quem=revisorDa(t);
-    if(!prox)estado=`<div class="rk-estado ok"><i class="ti ti-circle-check"></i>${t.revEstado==='aprovado'?'Aprovada':'Revisada'}${t.revPorQuem?' por '+esc(t.revPorQuem):''} · pode concluir</div>`;
-    else if(t.revEnviado)estado=`<div class="rk-estado rev"><i class="ti ti-eye"></i>${EU&&EU.nome===quem?'Sua '+(prox==='aprovar'?'aprovação':'revisão')+' pendente':'Com '+esc(quem)+' para '+(prox==='aprovar'?'aprovar':'revisar')}</div>`;
-  }
-  if(!done&&t.aguardando){
-    const a=t.aguardando;
-    estado+=`<div class="rk-estado ag" title="Aguardando desde ${esc(fmtDataHora(a.desde))}"><i class="ti ti-hourglass"></i>${a.motivo?esc(a.motivo):'Aguardando retorno'}${a.desde?' · '+esc(tempoRelativo(a.desde)):''}</div>`;
-  }
-
-  return `<article class="rk-card u-${urg||'nenhum'} ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
+  if(nc)sinais.push(`<span class="rk-sn" title="${nc} comentário${nc>1?'s':''}"><i class="ti ti-message-circle"></i>${nc}</span>`);
+  const sub=cli?(cli.curto||cli.nome):p?(p.numCNJ||p.num):'';
+  const subDica=[cli&&cli.nome,p&&(p.numCNJ||p.num)].filter(Boolean).join(' · ');
+  const bloq=revBloqueiaConclusao(t);
+  return `<article class="rk-card ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
       ondragstart="rkDragStart(event,'${t.id}')" ondragend="rkDragEnd(event)" onclick="abrirTarefaRotina('${t.id}')" tabindex="0"
       onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}">
-    <div class="rk-card-top"><span class="rk-cat" style="--c:${tp.cor}">${esc(tp.lbl)}</span>${selos.join('')}</div>
-    <h4 class="rk-tit">${esc(t.titulo)}</h4>
-    ${ctx.length?`<div class="rk-ctx">${ctx.join('')}</div>`:''}
-    <div class="rk-datas">${datas}</div>
-    ${estado}
-    <div class="rk-card-pe">${pe.join('')}
-      ${done?`<button type="button" class="rk-ck on" onclick="event.stopPropagation();reabrirTarefa('${t.id}')" title="Reabrir"><i class="ti ti-arrow-back-up"></i></button>`
-        :`<button type="button" class="rk-ck" onclick="event.stopPropagation();concluirRapido('${t.id}')" title="${revBloqueiaConclusao(t)?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${revBloqueiaConclusao(t)?'lock':'check'}"></i></button>`}
+    <button type="button" class="rk-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}"
+      title="${done?'Reabrir':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'check':bloq?'lock':'check'}"></i></button>
+    <h4 class="rk-tit" title="${esc(t.titulo)}">${esc(t.titulo)}</h4>
+    ${sub?`<div class="rk-sub" title="${esc(subDica)}">${esc(sub)}</div>`:''}
+    <div class="rk-card-pe">
+      <div class="rk-pzs">${rkPrazoHTML(t)}</div>
+      ${sinais.length?`<div class="rk-sinais">${sinais.join('')}</div>`:''}
+      <span class="rk-av ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}" title="${t.resp?'Responsável: '+esc(t.resp):'Sem responsável'}">${t.resp?avatarResp(t.resp):'?'}</span>
     </div>
   </article>`;
 }
 
-// ─── PAINEL LATERAL: PRÓXIMOS PRAZOS FATAIS ──────────────
+// ─── PAINEL RETRÁTIL: PRÓXIMOS PRAZOS FATAIS ─────────────
+// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica;
+// "mostrar mais" estende o horizonte de 30 em 30 dias.
 function painelFataisHTML(escopo){
-  const h=hojeISO(), lim=isoAdd(h,rkFatalDias);
+  const h=hojeISO(), fim7=isoAdd(h,7), lim=isoAdd(h,rkFatalDias);
   const todas=escopo.filter(t=>t.status!=='concluido'&&t.prazoFatal).sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:a.prazoFatal>b.prazoFatal?1:0);
   const lista=todas.filter(t=>t.prazoFatal<=lim);
   const depois=todas.length-lista.length;
   const grupos=[
-    {k:'v',lbl:'Vencidos',cls:'atrasado',f:t=>t.prazoFatal<h},
-    {k:'h',lbl:'Hoje',cls:'hoje',f:t=>t.prazoFatal===h},
-    {k:'a',lbl:'Amanhã',cls:'amanha',f:t=>t.prazoFatal===isoAdd(h,1)},
-    {k:'s',lbl:'Próximos 7 dias',cls:'semana',f:t=>t.prazoFatal>isoAdd(h,1)&&t.prazoFatal<=isoAdd(h,7)},
-    {k:'d',lbl:'Até '+fmtDataCurta(lim),cls:'neutro',f:t=>t.prazoFatal>isoAdd(h,7)},
+    {lbl:'Vencidos',cls:'atrasado',f:t=>t.prazoFatal<h},
+    {lbl:'Próximos 7 dias',cls:'semana',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
+    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',f:t=>t.prazoFatal>fim7},
   ];
+  const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   let corpo='';
   grupos.forEach(g=>{
     const its=lista.filter(g.f);
     if(!its.length)return;
-    corpo+=`<div class="rk-fg"><div class="rk-fg-h u-${g.cls}"><span></span>${g.lbl}<em>${its.length}</em></div>`
+    corpo+=`<div class="rk-fg"><div class="rk-fg-h g-${g.cls}">${g.lbl}<em>${its.length}</em></div>`
       +its.map(t=>{
-        const df=diasEntreISO(h,t.prazoFatal);
-        const cli=nomeCliente(t.cid), p=processoPorId(t.pid);
-        return `<button type="button" class="rk-fi u-${g.cls} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
-          <span class="rk-fi-d"><b>${t.prazoFatal.slice(8,10)}</b><small>${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+t.prazoFatal.slice(5,7)-1]}</small></span>
-          <span class="rk-fi-tx"><b>${esc(t.titulo)}</b><span>${esc([cli,p&&(p.numCNJ||p.num)].filter(Boolean).join(' · ')||'sem cliente vinculado')}</span>
-            <span class="rk-fi-meta">${df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':diaSemanaCurto(t.prazoFatal)+' · em '+plural(df)}${t.resp?' · '+esc(t.resp):' · sem responsável'}${t.prazo&&t.prazo!==t.prazoFatal?' · interno '+fmtDataCurta(t.prazo):''}</span></span>
+        const df=diasEntreISO(h,t.prazoFatal), u=urgDe(t.prazoFatal);
+        const cli=nomeCliente(t.cid);
+        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':diaSemanaCurto(t.prazoFatal)+' · em '+plural(df);
+        return `<button type="button" class="rk-fi u-${u} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
+          <span class="rk-fi-d"><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
+          <span class="rk-fi-tx"><b>${esc(t.titulo)}</b>
+            <span>${esc([cli||'sem cliente',t.resp||'sem responsável'].join(' · '))}</span>
+            <span class="rk-fi-q">${quando}</span></span>
         </button>`;
       }).join('')+'</div>';
   });
-  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i>Nenhum prazo fatal em aberto nos próximos ${rkFatalDias} dias.</div>`;
-  return `<div class="rk-lat-h"><div><b>Prazos fatais</b><span>${lista.length} até ${fmtDataSem(lim)}</span></div>
-      <button type="button" class="rk-ico" onclick="rkAlternarLateral()" title="Recolher painel"><i class="ti ti-layout-sidebar-right-collapse"></i></button></div>
+  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i>Nenhum prazo fatal em aberto até ${fmtDataCurta(lim)}.</div>`;
+  return `<div class="rk-lat-h"><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}</span>
+      <button type="button" class="rk-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
     <div class="rk-lat-corpo">${corpo}
-      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()"><i class="ti ti-calendar-plus"></i>Mostrar mais 30 dias · ${depois} prazo${depois>1?'s':''} depois de ${fmtDataCurta(lim)}</button>`
+      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()">Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
         :rkFatalDias>30?`<button type="button" class="rk-col-mais" onclick="rkFatalDias=30;renderRotina()">Voltar aos próximos 30 dias</button>`:''}
     </div>`;
 }

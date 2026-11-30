@@ -227,8 +227,9 @@ async function lerDB(){
 function marcarSync(estado){
   const el=document.getElementById('sync-status');
   if(!el)return;
+  el.classList.toggle('offline',estado==='offline');
   if(estado==='ok'){el.textContent='Sincronizado ✓';el.style.color='var(--green-hi)';}
-  else if(estado==='offline'){el.textContent='Cópia offline — não salva';el.style.color='var(--amber)';}
+  else if(estado==='offline'){el.innerHTML='<i class="ti ti-device-floppy"></i>Cópia offline';el.style.color='';el.title='Cópia de segurança: nada é salvo na nuvem. Clique para ver os detalhes.';}
   else if(estado==='salvando'){el.textContent='Salvando…';el.style.color='var(--silver-light)';}
   else{el.textContent='Erro ao sincronizar';el.style.color='var(--red-hi)';}
   if(estado==='ok')setTimeout(()=>{if(el.textContent==='Sincronizado ✓')el.textContent='';},2500);

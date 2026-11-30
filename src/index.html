@@ -110,14 +110,14 @@
     <div class="cb-trilha"><span>BGL</span><i class="ti ti-chevron-right"></i><b id="cb-titulo">Visão geral</b></div>
     <div class="cb-espaco"></div>
     <button class="cb-busca" onclick="abrirPaleta()"><i class="ti ti-search"></i><span>Buscar clientes, processos, leads…</span><kbd>Ctrl K</kbd></button>
-    <span class="save-status" id="sync-status"></span>
+    <span class="save-status" id="sync-status" onclick="alternarDetalheOffline(event)"></span>
     <button class="cb-ico" id="btn-eye" onclick="toggleMoney()" title="Ocultar/mostrar valores"><i class="ti ti-eye"></i></button>
     <button class="cb-ico" id="btn-sino" onclick="abrirNotificacoes()" title="Notificações — tarefas atrasadas"><i class="ti ti-bell"></i><span class="sino-badge" id="sino-badge" style="display:none">0</span></button>
     <button class="cb-novo" onclick="abrirPaleta('acoes')"><i class="ti ti-plus"></i><span>Novo</span></button>
   </header>
 
   <!-- Faixa mostrada só quando a página é uma cópia de segurança aberta do computador -->
-  <div class="faixa-offline" id="faixa-offline">
+  <div class="faixa-offline" id="faixa-offline" role="dialog" aria-label="Cópia de segurança offline">
     <i class="ti ti-device-floppy"></i>
     <span id="faixa-offline-txt">Cópia de segurança — os dados desta tela vieram do arquivo de backup e nada aqui é salvo na nuvem.</span>
   </div>
@@ -847,22 +847,12 @@
         <h1>Rotina</h1>
         <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualizações da rotina"></nav>
         <div class="rk-topo-dir">
-          <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefa, cliente, processo…  ( / )" oninput="buscaRotina(this.value)" autocomplete="off"></label>
-          <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i>Nova tarefa</button>
+          <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefas" oninput="buscaRotina(this.value)" autocomplete="off"><kbd>/</kbd></label>
+          <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i><span>Nova tarefa</span></button>
         </div>
       </div>
-
-      <div class="rk-barra">
-        <div class="rk-indicadores" id="rk-indicadores"></div>
-        <button type="button" class="rk-bt-lateral" id="rk-bt-lateral" onclick="rkAlternarLateral()" title="Mostrar/ocultar o painel de prazos fatais"><i class="ti ti-flag"></i><span>Prazos fatais</span></button>
-      </div>
-
-      <div id="rotina-avisos"></div>
-
-      <div class="rk-filtros" id="rk-filtros">
-        <div class="rk-filtros-campos" id="rk-filtros-campos"></div>
-        <div class="rk-chips" id="rk-chips"></div>
-      </div>
+      <div class="rk-barra" id="rk-barra"></div>
+      <div class="rk-chips" id="rk-chips" style="display:none"></div>
 
       <div class="rk-area-quadro" id="rk-area-quadro">
         <div class="rk-quadro" id="rk-quadro"></div>

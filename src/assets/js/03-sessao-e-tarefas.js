@@ -661,18 +661,32 @@ function esquecerDispositivo(){
   fecharOverlay('overlay-backup');
   logout();
 }
-// faixa de aviso quando a página aberta é um arquivo de cópia de segurança
+// cópia de segurança aberta do computador: um indicador discreto no
+// cabeçalho ("Cópia offline"); os detalhes abrem num balão ao clicar,
+// em vez de uma faixa fixa ocupando o topo de todas as telas
 function aplicarModoOffline(){
   const faixa=document.getElementById('faixa-offline');
   if(!faixa)return;
-  faixa.classList.toggle('on',!!MODO_OFFLINE);
+  faixa.classList.remove('on','aberta');
+  document.body.classList.toggle('modo-offline',!!MODO_OFFLINE);
   if(!MODO_OFFLINE)return;
+  marcarSync('offline');
   const meta=(dadosEmbutidos()||{}).meta||{};
   const quando=meta.geradoEmTexto||(meta.geradoEm?new Date(meta.geradoEm).toLocaleString('pt-BR'):'data desconhecida');
   document.getElementById('faixa-offline-txt').textContent=
     'Cópia de segurança de '+quando+' — os dados desta tela vieram do próprio arquivo. '+
     'Você pode consultar e imprimir tudo, mas nada é salvo na nuvem.';
 }
+function alternarDetalheOffline(e){
+  if(!MODO_OFFLINE)return;
+  if(e)e.stopPropagation();
+  const f=document.getElementById('faixa-offline');
+  if(f)f.classList.toggle('aberta');
+}
+document.addEventListener('mousedown',e=>{
+  const f=document.getElementById('faixa-offline');
+  if(f&&f.classList.contains('aberta')&&!f.contains(e.target)&&!(e.target.closest&&e.target.closest('#sync-status')))f.classList.remove('aberta');
+});
 document.getElementById('inp-p').addEventListener('keydown',e=>{if(e.key==='Enter')tentarLogin()});
 document.getElementById('inp-u').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('inp-p').focus()});
 
