@@ -842,48 +842,35 @@
          detalhe da tarefa à direita. Cumprimento de prazos, projetos e recados
          deixaram o rodapé e viraram painéis acionados pelo menu da esquerda. -->
     <div class="view" id="view-rotina">
-      <div class="rot-top">
+      <!-- QUADRO DE TRABALHO: o conteúdo é montado em 09-rotina.js -->
+      <div class="rk-topo">
         <h1>Rotina</h1>
-        <span class="rot-crumb" id="rot-crumb"></span>
-        <div class="rot-top-dir">
-          <span class="rot-tool" id="rot-agrupar-wrap" title="Como as linhas são agrupadas">
-            <i class="ti ti-layout-rows"></i>Agrupar:
-            <select id="rot-agrupar" onchange="mudarAgruparRotina(this.value)">
-              <option value="prazo">Prazo</option>
-              <option value="tipo">Tipo</option>
-              <option value="resp">Sócio</option>
-              <option value="etapa">Etapa</option>
-            </select>
-          </span>
-          <input class="search-inp rot-busca-top" id="rot-busca" placeholder="Buscar tarefa, cliente, processo…" oninput="buscaRotina(this.value)">
-          <button class="btn-nova-tarefa" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i>Nova tarefa</button>
+        <nav class="rk-abas" id="rk-abas" role="tablist" aria-label="Visualizações da rotina"></nav>
+        <div class="rk-topo-dir">
+          <label class="rk-busca"><i class="ti ti-search"></i><input id="rot-busca" type="search" placeholder="Buscar tarefa, cliente, processo…  ( / )" oninput="buscaRotina(this.value)" autocomplete="off"></label>
+          <button class="btn-nova-tarefa rk-nova" onclick="abrirModalTarefa(null,null)"><i class="ti ti-plus"></i>Nova tarefa</button>
         </div>
       </div>
 
-      <div class="rot-grid">
-        <!-- visões: cada recorte vira um item nomeado, com contador -->
-        <nav class="rot-views" id="rot-views"></nav>
+      <div class="rk-barra">
+        <div class="rk-indicadores" id="rk-indicadores"></div>
+        <button type="button" class="rk-bt-lateral" id="rk-bt-lateral" onclick="rkAlternarLateral()" title="Mostrar/ocultar o painel de prazos fatais"><i class="ti ti-flag"></i><span>Prazos fatais</span></button>
+      </div>
 
-        <section class="rot-centro">
-          <!-- placar: o que está em jogo hoje. Os blocos trocam a visão ativa -->
-          <div class="rot-placar" id="rotina-stats"></div>
+      <div id="rotina-avisos"></div>
 
-          <!-- avisos que pedem ação (publicações do DJEN, prazos a conferir) -->
-          <div id="rotina-avisos"></div>
+      <div class="rk-filtros" id="rk-filtros">
+        <div class="rk-filtros-campos" id="rk-filtros-campos"></div>
+        <div class="rk-chips" id="rk-chips"></div>
+      </div>
 
-          <!-- criação rápida: título + responsável + prazo, Enter grava -->
-          <div class="rot-rapida">
-            <i class="ti ti-plus"></i>
-            <input type="text" id="rr-titulo" placeholder="O que precisa ser feito? (Enter para incluir)" onkeydown="if(event.key==='Enter'){event.preventDefault();criarTarefaRapida()}">
-            <select id="rr-resp" title="Responsável"></select>
-            <div class="rr-datas" id="rr-datas"></div>
-            <input type="date" id="rr-prazo" title="Prazo" onchange="rrMarcarAtalho(null)">
-            <button class="btn-nova-tarefa" onclick="criarTarefaRapida()">Incluir</button>
-          </div>
+      <div class="rk-area-quadro" id="rk-area-quadro">
+        <div class="rk-quadro" id="rk-quadro"></div>
+        <aside class="rk-lateral" id="rk-lateral" aria-label="Próximos prazos fatais"></aside>
+      </div>
+      <div class="rk-area-lista" id="rk-area-lista" style="display:none"><div id="rk-lista"></div></div>
+      <div class="rk-area-cal" id="rk-area-cal" style="display:none"><div class="rk-cal" id="rk-cal"></div></div>
 
-          <div class="rot-tabela" id="rotina-tabela"></div>
-
-          <!-- painéis: ocupam o centro quando escolhidos no menu da esquerda -->
           <div class="rot-painel" id="rotina-painel">
             <div id="painel-desempenho">
               <div class="modulo-card">
@@ -918,11 +905,10 @@
               </div>
             </div>
           </div>
-        </section>
 
-        <!-- detalhe da tarefa selecionada -->
-        <aside class="rot-detalhe" id="rot-detalhe"></aside>
-      </div>
+      <!-- painel da tarefa (abre por cima de qualquer visualização) -->
+      <div class="rk-veu" id="rk-veu" onclick="fecharTarefaRotina()"></div>
+      <aside class="rk-gaveta" id="rk-gaveta" aria-label="Detalhes da tarefa"></aside>
     </div>
 
     <!-- ─── VIEW: ASSESSORIAS ─── -->
@@ -1352,22 +1338,32 @@
 <div class="overlay" id="overlay-tarefa">
   <div class="modal">
     <h3 id="mt-titulo">Nova tarefa</h3>
-    <div class="fg"><label>Descrição da tarefa</label><input type="text" id="mt-titulo-in" placeholder="Ex.: Elaborar petição inicial" oninput="mtRecalcProjetoAuto()"></div>
-    <div class="fg" id="mt-desc-wrap" style="display:none">
-      <label>Detalhes / roteiro sugerido</label>
-      <textarea id="mt-desc" readonly style="background:var(--surface2);color:var(--t2);min-height:110px"></textarea>
+    <div class="fg"><label>Título</label><input type="text" id="mt-titulo-in" placeholder="Ex.: Elaborar petição inicial" oninput="mtRecalcProjetoAuto()"></div>
+    <div class="fg" id="mt-desc-wrap">
+      <label>Descrição <span style="font-weight:400;color:var(--t3)">(opcional)</span></label>
+      <textarea id="mt-desc" placeholder="Detalhes, roteiro, documentos necessários…" style="min-height:72px"></textarea>
     </div>
     <div class="fg-row">
       <div class="fg"><label>Responsável</label>
         <div class="mt-pills" id="mt-resp-pills">
           <button type="button" data-r="Cecília" onclick="mtSetResp('Cecília')">Cecília</button>
           <button type="button" data-r="Thallys" onclick="mtSetResp('Thallys')">Thallys</button>
+          <button type="button" data-r="" onclick="mtSetResp('')" title="A tarefa entra no quadro sem responsável, sinalizada para triagem">Definir depois</button>
         </div>
         <input type="hidden" id="mt-resp">
       </div>
-      <div class="fg"><label>Tipo</label>
+      <div class="fg"><label>Categoria</label>
         <select id="mt-tipo" onchange="mtRecalcProjetoAuto();mtAtualizarHintFatal()"></select>
       </div>
+    </div>
+    <div class="fg"><label>Prioridade</label>
+      <div class="mt-pills" id="mt-prio-pills">
+        <button type="button" data-p="baixa" onclick="mtSetPrio('baixa')">Baixa</button>
+        <button type="button" data-p="" onclick="mtSetPrio('')">Normal</button>
+        <button type="button" data-p="alta" onclick="mtSetPrio('alta')">Alta</button>
+        <button type="button" data-p="urgente" onclick="mtSetPrio('urgente')">Urgente</button>
+      </div>
+      <input type="hidden" id="mt-prio">
     </div>
     <div class="fg mt-rev-bloco">
       <label>Revisão ou aprovação <span class="mt-rev-por" id="mt-rev-por"></span></label>
@@ -1391,7 +1387,7 @@
       </div>
     </div>
     <div class="fg-row">
-      <div class="fg"><label id="mt-prazo-lbl">Prazo (data de entrega)</label>
+      <div class="fg"><label id="mt-prazo-lbl">Prazo interno</label>
         <div class="mt-datas">
           <button type="button" onclick="mtDataRapida('hoje')">Hoje</button>
           <button type="button" onclick="mtDataRapida('amanha')">Amanhã</button>
@@ -1402,9 +1398,9 @@
       <div class="fg"><label>Hora</label><input type="time" id="mt-hora"></div>
     </div>
     <div class="fg" id="mt-fatal-wrap">
-      <label>Prazo fatal (processual)</label>
+      <label>Prazo fatal <span style="font-weight:400;color:var(--t3)">(limite processual)</span></label>
       <input type="date" id="mt-fatal" onchange="mtAtualizarHintFatal()">
-      <div class="mt-conc-hint" id="mt-fatal-hint">Deixe em branco se não for prazo de processo. Quando preenchido, o prazo de entrega acima funciona como prazo interno, antes do fatal.</div>
+      <div class="mt-conc-hint" id="mt-fatal-hint"></div>
     </div>
     <div class="mt-conferir" id="mt-conferir-wrap" style="display:none">
       <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
@@ -1415,10 +1411,15 @@
     <div class="mt-conc-hint" id="mt-hora-hint" style="margin:-10px 0 16px">Preencha a hora nas audiências e reuniões — é ela que aparece no calendário da visão geral.</div>
     <div class="fg"><label>Status</label>
       <div class="seg">
-        <button type="button" id="mt-st-p" onclick="mtStatus('pendente')">Pendente</button>
+        <button type="button" id="mt-st-p" onclick="mtStatus('pendente')">A fazer</button>
         <button type="button" id="mt-st-a" onclick="mtStatus('andamento')">Em andamento</button>
+        <button type="button" id="mt-st-w" onclick="mtStatus('aguardando')">Aguardando retorno</button>
         <button type="button" id="mt-st-c" onclick="mtStatus('concluido')">Concluída</button>
       </div>
+    </div>
+    <div class="fg" id="mt-ag-wrap" style="display:none">
+      <label>O que está pendente?</label>
+      <input type="text" id="mt-ag" placeholder="Ex.: documentos do cliente, certidão do cartório, retorno do perito…">
     </div>
     <div class="fg" id="mt-conc-wrap" style="display:none">
       <label>Concluída em</label>
@@ -1442,6 +1443,26 @@
       <button class="btn-del" id="mt-del" onclick="excluirTarefa()" style="display:none"><i class="ti ti-trash"></i> Excluir</button>
       <button class="btn-cancel" onclick="fecharOverlay('overlay-tarefa')">Cancelar</button>
       <button class="btn-confirm" onclick="salvarTarefa()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: COLUNAS DO QUADRO DA ROTINA ═══════════════ -->
+<div class="overlay" id="overlay-rk-colunas">
+  <div class="modal" style="width:640px">
+    <h3>Colunas do quadro</h3>
+    <p style="font-size:12.5px;color:var(--t3);margin:-10px 0 16px;line-height:1.5">As colunas valem para os dois sócios. As cinco do sistema podem ser renomeadas, recoloridas e reordenadas; as criadas aqui contam como “a fazer” ou “em andamento” para o resto do sistema. Excluir uma coluna nunca apaga tarefa.</p>
+    <div id="rk-cfg-lista" class="rk-cfg-lista"></div>
+    <div class="rk-cfg-nova">
+      <input type="color" id="rk-cfg-cor" value="#3a5a86" title="Cor">
+      <input type="text" id="rk-cfg-nome" placeholder="Nova coluna (ex.: Protocolar)" maxlength="40" onkeydown="if(event.key==='Enter'){event.preventDefault();rkCfgNova()}">
+      <select id="rk-cfg-base"><option value="pendente">conta como “a fazer”</option><option value="andamento">conta como “em andamento”</option></select>
+      <button type="button" class="btn-sec" onclick="rkCfgNova()"><i class="ti ti-plus"></i> Incluir</button>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-del" onclick="rkCfgPadrao()" style="margin-right:auto"><i class="ti ti-restore"></i> Colunas originais</button>
+      <button class="btn-cancel" onclick="fecharOverlay('overlay-rk-colunas')">Cancelar</button>
+      <button class="btn-confirm" onclick="rkCfgSalvar()">Salvar colunas</button>
     </div>
   </div>
 </div>
