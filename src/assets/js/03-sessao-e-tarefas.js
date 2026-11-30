@@ -10,8 +10,34 @@ const RESP_CONTEUDO=['Cecília','Thallys','Escritório'];  // comercial: pauta d
 // o outro sócio (a quem cabe revisar/aprovar a tarefa do primeiro)
 function outroSocio(r){return r==='Cecília'?'Thallys':r==='Thallys'?'Cecília':''}
 // cor e sigla do avatar de um responsável (ícones próprios para os valores legados)
-function corResp(r){return r==='Escritório'?['#e6eaf2','#16243d']:r===RESP_DUPLA?['#efe6f3','#5c3f7e']:corDe(r)}
-function avatarResp(r){return r==='Escritório'?'<i class="ti ti-building"></i>':r===RESP_DUPLA?'C+T':iniciais(r)}
+// tarefa sem responsável (criada na triagem, "definir depois") ganha avatar neutro
+function corResp(r){return !r?['#f1eee7','#7d8594']:r==='Escritório'?['#e6eaf2','#16243d']:r===RESP_DUPLA?['#efe6f3','#5c3f7e']:corDe(r)}
+function avatarResp(r){return !r?'<i class="ti ti-user-question"></i>':r==='Escritório'?'<i class="ti ti-building"></i>':r===RESP_DUPLA?'C+T':iniciais(r)}
+
+// ─── PRIORIDADE ───────────────────────────────────────────
+// t.prioridade: 'urgente' | 'alta' | 'baixa' · ausente = normal. Campo novo e
+// opcional: as tarefas antigas continuam valendo como "normal".
+const PRIORIDADES=[
+  {k:'urgente',lbl:'Urgente',rank:0,cor:'#b23b3b'},
+  {k:'alta',lbl:'Alta',rank:1,cor:'#c2602a'},
+  {k:'',lbl:'Normal',rank:2,cor:'#8a93a6'},
+  {k:'baixa',lbl:'Baixa',rank:3,cor:'#adb4c4'},
+];
+function prioInfo(k){return PRIORIDADES.find(x=>x.k===(k||''))||PRIORIDADES[2]}
+
+// ─── HISTÓRICO DE ALTERAÇÕES DA TAREFA ─────────────────────
+// t.hist: [{em, por, txt}] — movimentações no quadro, mudanças de status,
+// de prazo, de responsável etc. Fica limitado às últimas 150 entradas para
+// não inchar a base. As tarefas antigas não têm o campo: o painel da tarefa
+// reconstrói o que dá a partir dos carimbos que já existiam (criadoEm,
+// revEnviadoEm, revEm, adiadaEm, concluidoEm).
+let __histSuprimir=false;
+function registrarHistTarefa(t,txt){
+  if(!t||!txt||__histSuprimir)return;
+  if(!Array.isArray(t.hist))t.hist=[];
+  t.hist.push({em:Date.now(),por:EU?EU.nome:'',txt});
+  if(t.hist.length>150)t.hist=t.hist.slice(-150);
+}
 
 // ─── REVISÃO / APROVAÇÃO PELO OUTRO SÓCIO ──────────────────
 // Campos na tarefa:
@@ -58,7 +84,9 @@ function avisoRevConclusao(t){
 function enviarParaRevisao(id){
   const t=DB.tarefas.find(x=>x.id===id);if(!t||!t.revPede||!revProximaAcao(t))return;
   t.revEnviado=true;t.revEnviadoEm=Date.now();
-  if(t.status==='pendente')aplicarStatusTarefa(t,'andamento');
+  delete t.aguardando;delete t.coluna;
+  if(t.status==='pendente'){__histSuprimir=true;aplicarStatusTarefa(t,'andamento');__histSuprimir=false;}
+  registrarHistTarefa(t,'Enviada para '+(revProximaAcao(t)==='aprovar'?'aprovação':'revisão')+' de '+revisorDa(t));
   salvarDB();refreshUI();
   mostrarToast('Enviada para '+(revProximaAcao(t)==='aprovar'?'aprovação':'revisão')+' de '+revisorDa(t));
 }
@@ -66,9 +94,15 @@ function marcarRevisao(id,acao){
   const t=DB.tarefas.find(x=>x.id===id);if(!t||!t.revPede||!t.revEnviado)return;
   const prox=revProximaAcao(t);
   if(acao!==prox)return;
+  // quem executou não revisa nem aprova o próprio trabalho
+  if(EU&&RESP.includes(EU.nome)&&EU.nome===t.resp){
+    mostrarToast('A '+(acao==='aprovar'?'aprovação':'revisão')+' cabe a '+revisorDa(t)+', não ao responsável pela tarefa.');
+    return;
+  }
   t.revEstado=acao==='aprovar'?'aprovado':'revisado';
   t.revEm=Date.now();
   t.revPorQuem=EU&&RESP.includes(EU.nome)?EU.nome:revisorDa(t);
+  registrarHistTarefa(t,(acao==='aprovar'?'Aprovada':'Revisada')+' por '+t.revPorQuem);
   salvarDB();refreshUI();
   mostrarToast((acao==='aprovar'?'Aprovada':'Revisada')+': '+t.titulo);
 }
@@ -229,7 +263,7 @@ function excluirTipoTarefa(key){
   refreshUI();
 }
 
-const ST_LBL={pendente:'Pendente',andamento:'Em andamento',concluido:'Concluída'};
+const ST_LBL={pendente:'A fazer',andamento:'Em andamento',concluido:'Concluída'};
 function tarefasDe(cid){return DB.tarefas.filter(t=>t.cid===cid)}
 function nomeCliente(cid){const c=cid&&DB.clientes.find(x=>x.id===cid);return c?c.curto:''}
 // ─── CUMPRIMENTO DE PRAZO (tarefas concluídas) ────────────
@@ -271,12 +305,18 @@ const CONC_CAT_LBL={antecipada:'Antes do prazo',noprazo:'No dia do prazo',atrasa
 // dataConclusao omitida = carimba hoje (se ainda não houver data); informada
 // (mesmo vazia) = vale exatamente o que veio, para o modal poder corrigir
 function aplicarStatusTarefa(t,novo,dataConclusao){
+  const antes=t.status;
   if(novo==='concluido'){
     t.concluidoEm=dataConclusao===undefined?(t.concluidoEm||hojeISO()):dataConclusao;
+    // concluída sai de "aguardando retorno" e de qualquer coluna própria do quadro
+    delete t.aguardando;delete t.coluna;
   }else{
     t.concluidoEm='';
   }
+  // data de início: a primeira vez que a tarefa entra em andamento
+  if(novo==='andamento'&&!t.iniciadoEm)t.iniciadoEm=Date.now();
   t.status=novo;
+  if(antes!==novo)registrarHistTarefa(t,novo==='concluido'?'Concluída':antes==='concluido'?'Reaberta ('+(ST_LBL[novo]||novo).toLowerCase()+')':'Status: '+(ST_LBL[antes]||antes||'—')+' → '+(ST_LBL[novo]||novo));
 }
 // info do prazo → classe + rótulo
 function prazoInfo(t){
@@ -621,18 +661,32 @@ function esquecerDispositivo(){
   fecharOverlay('overlay-backup');
   logout();
 }
-// faixa de aviso quando a página aberta é um arquivo de cópia de segurança
+// cópia de segurança aberta do computador: um indicador discreto no
+// cabeçalho ("Cópia offline"); os detalhes abrem num balão ao clicar,
+// em vez de uma faixa fixa ocupando o topo de todas as telas
 function aplicarModoOffline(){
   const faixa=document.getElementById('faixa-offline');
   if(!faixa)return;
-  faixa.classList.toggle('on',!!MODO_OFFLINE);
+  faixa.classList.remove('on','aberta');
+  document.body.classList.toggle('modo-offline',!!MODO_OFFLINE);
   if(!MODO_OFFLINE)return;
+  marcarSync('offline');
   const meta=(dadosEmbutidos()||{}).meta||{};
   const quando=meta.geradoEmTexto||(meta.geradoEm?new Date(meta.geradoEm).toLocaleString('pt-BR'):'data desconhecida');
   document.getElementById('faixa-offline-txt').textContent=
     'Cópia de segurança de '+quando+' — os dados desta tela vieram do próprio arquivo. '+
     'Você pode consultar e imprimir tudo, mas nada é salvo na nuvem.';
 }
+function alternarDetalheOffline(e){
+  if(!MODO_OFFLINE)return;
+  if(e)e.stopPropagation();
+  const f=document.getElementById('faixa-offline');
+  if(f)f.classList.toggle('aberta');
+}
+document.addEventListener('mousedown',e=>{
+  const f=document.getElementById('faixa-offline');
+  if(f&&f.classList.contains('aberta')&&!f.contains(e.target)&&!(e.target.closest&&e.target.closest('#sync-status')))f.classList.remove('aberta');
+});
 document.getElementById('inp-p').addEventListener('keydown',e=>{if(e.key==='Enter')tentarLogin()});
 document.getElementById('inp-u').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('inp-p').focus()});
 

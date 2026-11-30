@@ -1,104 +1,131 @@
 // ═══════════════════════════════════════════════════════════
-//  ROTINA — PAINEL DE COMANDO
+//  ROTINA — QUADRO DE TRABALHO (Kanban)
 // ═══════════════════════════════════════════════════════════
-//  A tela deixou de ser uma pilha de blocos rolável. Agora são três
-//  colunas fixas:
+//  A aba volta a ser um quadro: cada tarefa aberta fica visível na coluna
+//  da ETAPA em que está, qualquer que seja o prazo. Nada some por "não ser
+//  para hoje". O prazo aparece no cartão, com cor de urgência, e o painel
+//  da direita acompanha os prazos fatais em ordem cronológica.
 //
-//    · à esquerda, as VISÕES: cada recorte que antes era um filtro solto
-//      (hoje, atrasadas, a conferir, sem prazo, por tipo) virou um item
-//      nomeado com contador. Só um fica ativo por vez, então sempre dá
-//      para saber que recorte está na tela.
-//    · no centro, a TABELA densa, agrupada pelo que vence primeiro
-//      (ou por tipo, sócio e etapa, à escolha).
-//    · à direita, o DETALHE da tarefa selecionada, com cliente, processo,
-//      prazo fatal, histórico e as ações. Sem nada selecionado, mostra o
-//      prazo fatal mais próximo e o que está esperando triagem.
+//  Visualizações (todas leem DB.tarefas — não existe outra base):
+//    · Quadro       Kanban completo (padrão)
+//    · Minha mesa   o mesmo quadro, só com o que é do usuário logado
+//                   (inclui o que espera a revisão dele)
+//    · Lista        tabela ordenável por prazo, com as concluídas sob demanda
+//    · Calendário   mês e semana, com prazo interno e prazo fatal
+//  E os painéis que já existiam: Projetos, Cumprimento de prazos e Recados.
 //
-//  Cumprimento de prazos, projetos e recados saíram do rodapé e viraram
-//  painéis que ocupam o centro quando escolhidos no menu.
+//  ETAPA (coluna) de uma tarefa — derivada dos campos que já existiam:
+//    concluída ............................ status 'concluido'
+//    em revisão ........................... revPede + revEnviado (fluxo entre os sócios)
+//    aguardando retorno ................... t.aguardando = {desde, por, motivo}   (campo novo)
+//    coluna criada pelo escritório ........ t.coluna = chave da coluna             (campo novo)
+//    em andamento / a fazer ............... status 'andamento' / 'pendente'
+//  Assim, o que as outras telas leem (t.status, t.prazo, t.prazoFatal, o
+//  fluxo de revisão) continua exatamente igual.
 //
-//  O que não mudou: o agrupamento por prazo, o registro de adiamento
-//  (t.adiamentos / t.prazoOriginal), o fluxo de revisão e aprovação entre
-//  os sócios e a leitura automática do DJEN.
+//  Prazos: t.prazo é o PRAZO INTERNO (data de entrega combinada no
+//  escritório); t.prazoFatal é o PRAZO FATAL (limite processual). São
+//  campos independentes. Data de criação (criadoEm) e de início
+//  (iniciadoEm) são outra coisa e só aparecem no histórico.
 // ═══════════════════════════════════════════════════════════
 
 const LS_ROTINA_PREF='bgl_rotina_pref';
 let rotinaPref=(()=>{try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF)||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}})();
-let rotinaBusca='', rotSel=null, rrAtalho='hoje', __rrIniciado=false;
-const ROT_LIMITE=150;   // teto de linhas desenhadas de uma vez
+let rotinaBusca='', rotSel=null;
+// filtros: valem só enquanto a página está aberta, de propósito — um filtro
+// esquecido de ontem não pode esconder tarefa hoje
+const RK_FILTRO_VAZIO={resp:'',cli:'',proc:'',tipo:'',etapa:'',prio:'',periodo:'',atrasadas:false,fatais:false,semResp:false,semPrazo:false,conferir:false};
+let rkF={...RK_FILTRO_VAZIO};
+let rkCalRef='', rkFatalDias=30, rkListaLimite=200, rkColLimite={}, rkAddCol=null, rkFocoChecklist=false, rkFocoComentario=false, rkDrag=null;
+const RK_CONCL_DIAS=14;     // concluídas recentes que ficam visíveis no quadro
+const RK_COL_LIMITE=80;     // cartões desenhados por coluna antes do "mostrar mais"
 
 function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF,JSON.stringify(rotinaPref))}catch(e){}}
-function rotinaPessoa(){const p=rotinaPref.pessoa;return p&&RESP.includes(p)?p:'todos'}
-function rotinaAgrupar(){return ['prazo','tipo','resp','etapa'].includes(rotinaPref.agrupar)?rotinaPref.agrupar:'prazo'}
+const RK_ABAS=['quadro','mesa','lista','calendario','projetos','desempenho','recados'];
+function rkAba(){return RK_ABAS.includes(rotinaPref.aba)?rotinaPref.aba:'quadro'}
+function rkOrdem(){return ['prazo','fatal','prioridade','recentes','titulo'].includes(rotinaPref.ordem)?rotinaPref.ordem:'prazo'}
+// painel de prazos fatais: retrátil e fechado por padrão (o quadro usa a largura toda)
+function rkLateral(){return rotinaPref.fatais===true}
+function rkCalModo(){const m=rotinaPref.calModo;return m==='semana'||m==='mes'?m:(window.innerWidth<760?'semana':'mes')}
 
-// ─── VISÕES ───────────────────────────────────────────────
-// Cada visão é um recorte nomeado da lista. `fn` diz quais tarefas entram;
-// `painel` troca o centro da tela por um dos painéis (desempenho, projetos,
-// recados); `acao` é um item que só dispara alguma coisa (abrir o DJEN).
-function visoesRotina(){
-  const h=hojeISO(), eu=EU&&EU.nome;
-  const base=[
-    {g:'Rotina'},
-    {k:'mesa',lbl:'Minha mesa',ico:'inbox',fn:t=>t.status!=='concluido'},
-    {k:'hoje',lbl:'Hoje',ico:'bolt',fn:t=>t.status!=='concluido'&&t.prazo===h},
-    {k:'atrasadas',lbl:'Atrasadas',ico:'alert-triangle',alerta:true,fn:t=>t.status!=='concluido'&&t.prazo&&t.prazo<h},
-    {k:'fatais',lbl:'Prazos fatais',ico:'flag',fn:t=>t.status!=='concluido'&&!!t.prazoFatal},
-    {k:'semprazo',lbl:'Sem prazo',ico:'hourglass-low',fn:t=>t.status!=='concluido'&&!t.prazo},
-    {k:'concluidas',lbl:'Concluídas',ico:'circle-check',fn:t=>t.status==='concluido'},
-    {g:'Triagem'},
-    {k:'djen',lbl:'DJEN a revisar',ico:'news',ambar:true,acao:()=>abrirPainelPublicacoes('revisar'),
-      contar:()=>(typeof pubsAnalisar==='function'?pubsAnalisar().length:0)},
-    {k:'conferir',lbl:'A conferir',ico:'alert-triangle',ambar:true,fn:t=>t.status!=='concluido'&&!!t.conferir},
-    {k:'revmim',lbl:'Na minha revisão',ico:'eye',fn:t=>revPendenteRevisor(t)&&revisorDa(t)===eu},
-    {k:'revenviar',lbl:'Para eu enviar',ico:'send',fn:t=>revAguardaEnvio(t)&&(!eu||t.resp===eu)},
-    {g:'Por tipo'},
-  ];
-  tiposTarefa().filter(x=>x.key!=='followup').forEach(x=>{
-    base.push({k:'tipo:'+x.key,lbl:x.lbl,cor:x.cor,fn:t=>t.status!=='concluido'&&t.tipo===x.key});
+// ─── COLUNAS ──────────────────────────────────────────────
+// As cinco colunas do sistema podem ser renomeadas, recoloridas e
+// reordenadas; o escritório também pode criar colunas próprias (cada uma
+// equivale a "a fazer" ou "em andamento" para o resto do sistema).
+// A configuração fica em DB.rotinaColunas, compartilhada entre os sócios.
+const RK_COLUNAS_SISTEMA=[
+  {key:'afazer',lbl:'A fazer',cor:'#7d8594',base:'pendente',dica:'Entrada: o que ainda não começou'},
+  {key:'andamento',lbl:'Em andamento',cor:'#2f5d94',base:'andamento',dica:'Em execução'},
+  {key:'revisao',lbl:'Em revisão',cor:'#6b4f9e',base:'revisao',dica:'Enviada ao outro sócio para revisar ou aprovar'},
+  {key:'aguardando',lbl:'Aguardando retorno',cor:'#a9741b',base:'aguardando',dica:'Pendências externas: cliente, cartório, tribunal, terceiros'},
+  {key:'concluido',lbl:'Concluídas',cor:'#2f7d3f',base:'concluido',dica:'Concluídas nos últimos '+RK_CONCL_DIAS+' dias'},
+];
+function colunasRotina(){
+  const salvas=Array.isArray(DB.rotinaColunas)?DB.rotinaColunas:[];
+  const out=[];
+  salvas.forEach(c=>{
+    if(!c||!c.key||out.some(x=>x.key===c.key))return;
+    const sis=RK_COLUNAS_SISTEMA.find(x=>x.key===c.key);
+    if(sis)out.push({...sis,lbl:c.lbl||sis.lbl,cor:c.cor||sis.cor,sis:true});
+    else if(c.base==='pendente'||c.base==='andamento')out.push({key:c.key,lbl:c.lbl||'Coluna',cor:c.cor||'#8a93a6',base:c.base,sis:false});
   });
-  base.push({g:'Painéis'},
-    {k:'desempenho',lbl:'Cumprimento de prazos',ico:'trending-up',painel:'desempenho'},
-    {k:'projetos',lbl:'Projetos em andamento',ico:'rocket',painel:'projetos'},
-    {k:'recados',lbl:'Recados do escritório',ico:'message',painel:'recados'});
-  return base;
+  RK_COLUNAS_SISTEMA.forEach(s=>{if(!out.some(x=>x.key===s.key))out.push({...s,sis:true})});
+  // concluídas sempre por último
+  return out.filter(c=>c.key!=='concluido').concat(out.filter(c=>c.key==='concluido'));
 }
-function visaoRotina(){
-  const vs=visoesRotina().filter(v=>v.k);
-  return vs.find(v=>v.k===rotinaPref.visao)||vs[0];
-}
-function mudarVisaoRotina(k){
-  const v=visoesRotina().find(x=>x.k===k);
-  if(!v)return;
-  if(v.acao){v.acao();return;}
-  rotinaPref.visao=k;
-  if(v.painel==='projetos'){
-    blocosRecolhidos['projetos:painel']=false;
-    try{localStorage.setItem(LS_RECOLHIDAS,JSON.stringify(blocosRecolhidos))}catch(e){}
-  }
-  salvarPrefRotina();
-  rotSel=null;
-  renderRotina();
-}
-function mudarPessoaRotina(p){
-  rotinaPref.pessoa=(rotinaPessoa()===p?'todos':p);
-  salvarPrefRotina();__rrIniciado=false;rotSel=null;renderRotina();
-}
-function mudarAgruparRotina(a){rotinaPref.agrupar=a;salvarPrefRotina();renderRotina();}
-function buscaRotina(v){rotinaBusca=v;renderRotina();}
-function irParaDesempenho(){mudarVisaoRotina('desempenho')}
-// mantida para quem chama de fora (avisos, atalhos antigos)
-function filtroHorizonte(h){mudarVisaoRotina(h==='semana'?'mesa':h)}
-
-// abre um lead diretamente a partir de uma tarefa
-function abrirLeadDeTarefa(leadId,leadMod){
-  navegarPara('trab');
-  mudarTipoTriagem(leadMod);
-  if(leadMod==='civel')abrirLeadCivel(leadId);else abrirLead(leadId);
+function colunaInfo(k){return colunasRotina().find(c=>c.key===k)||RK_COLUNAS_SISTEMA[0]}
+function colunaDaTarefa(t){
+  if(t.status==='concluido')return 'concluido';
+  if(t.revPede&&t.revEnviado)return 'revisao';
+  if(t.aguardando)return 'aguardando';
+  if(t.coluna&&colunasRotina().some(c=>c.key===t.coluna&&!c.sis))return t.coluna;
+  return t.status==='andamento'?'andamento':'afazer';
 }
 
-// ─── FILTROS DE BASE ──────────────────────────────────────
-// a tarefa aparece para o responsável; também para o outro sócio quando está
-// aguardando a revisão/aprovação dele (fica "na mesa" dos dois)
+// ─── URGÊNCIA DOS PRAZOS ─────────────────────────────────
+// atrasado e hoje: vermelho · amanhã: laranja · até 7 dias: amarelo · resto: neutro
+function urgDe(iso){
+  if(!iso)return '';
+  const d=diasEntreISO(hojeISO(),iso);
+  return d<0?'atrasado':d===0?'hoje':d===1?'amanha':d<=7?'semana':'neutro';
+}
+const URG_RANK={atrasado:0,hoje:1,amanha:2,semana:3,neutro:4,'':5};
+function urgTarefa(t){
+  if(t.status==='concluido')return '';
+  const a=urgDe(t.prazo),b=urgDe(t.prazoFatal);
+  return URG_RANK[a]<=URG_RANK[b]?a:b;
+}
+// data que manda na ordenação: a mais próxima entre interno e fatal
+function dataChave(t){
+  const ds=[t.prazo,t.prazoFatal].filter(Boolean).sort();
+  return ds[0]||'';
+}
+function rotuloDia(iso){
+  if(!iso)return '';
+  const d=diasEntreISO(hojeISO(),iso);
+  if(d===0)return 'Hoje';
+  if(d===1)return 'Amanhã';
+  if(d===-1)return 'Ontem';
+  if(d<0)return 'há '+(-d)+' dias';
+  if(d<7)return diaSemanaCurto(iso)+' '+fmtDataCurta(iso);
+  return fmtDataCurta(iso)+(iso.slice(0,4)!==hojeISO().slice(0,4)?'/'+iso.slice(2,4):'');
+}
+function diasRestantesTxt(iso){
+  const d=diasEntreISO(hojeISO(),iso);
+  if(d<0)return 'vencido há '+plural(-d);
+  if(d===0)return 'vence hoje';
+  if(d===1)return 'vence amanhã';
+  return 'em '+plural(d);
+}
+function tarefaAtrasada(t){
+  if(t.status==='concluido')return false;
+  const h=hojeISO();
+  return !!((t.prazo&&t.prazo<h)||(t.prazoFatal&&t.prazoFatal<h));
+}
+// mantida para quem chama de fora
+function rotuloPrazoAgenda(t){return rotuloDia(t.prazo)}
+
+// ─── BASE E FILTROS ──────────────────────────────────────
 function tarefaDaPessoa(t,p){
   if(p==='todos'||t.resp===p)return true;
   if(t.resp===RESP_DUPLA&&(p==='Cecília'||p==='Thallys'))return true;  // dados legados
@@ -108,506 +135,682 @@ function tarefaDaPessoa(t,p){
 function tarefaCasaBusca(t,q){
   if(!q)return true;
   const p=processoPorId(t.pid);
-  return [t.titulo,nomeCliente(t.cid),t.resp,tipoInfo(t.tipo).lbl,p&&p.num,p&&p.numCNJ,p&&p.ativo,p&&p.passivo].some(x=>semAcento(x).includes(q));
+  return [t.titulo,t.descricao,nomeCliente(t.cid),t.resp,tipoInfo(t.tipo).lbl,p&&p.num,p&&p.numCNJ,p&&p.ativo,p&&p.passivo,
+    t.aguardando&&t.aguardando.motivo].some(x=>semAcento(x).includes(q));
 }
-function tarefasDaRotina(){
-  const pessoa=rotinaPessoa();
-  return DB.tarefas.filter(t=>t.tipo!=='followup'&&tarefaDaPessoa(t,pessoa));
+// escopo da aba: o quadro mostra tudo; "minha mesa", só o do usuário logado
+function rkEscopo(){
+  const eu=EU&&EU.nome;
+  return DB.tarefas.filter(t=>t.tipo!=='followup'&&(rkAba()!=='mesa'||(eu&&tarefaDaPessoa(t,eu))));
+}
+const RK_PERIODOS=[
+  {k:'hoje',lbl:'Vence hoje',dias:0},
+  {k:'amanha',lbl:'Até amanhã',dias:1},
+  {k:'7',lbl:'Próximos 7 dias',dias:7},
+  {k:'30',lbl:'Próximos 30 dias',dias:30},
+  {k:'mes',lbl:'Este mês'},
+];
+function rkPeriodoFaixa(k){
+  const h=hojeISO();
+  if(k==='mes'){const ini=h.slice(0,8)+'01';const [y,m]=h.split('-').map(Number);const fim=new Date(y,m,0).getDate();return [ini,h.slice(0,8)+String(fim).padStart(2,'0')];}
+  const p=RK_PERIODOS.find(x=>x.k===k);
+  return p?[h,isoAdd(h,p.dias)]:null;
+}
+// etapa: '' = abertas · 'todas' = abertas + concluídas · chave de coluna
+function rkPassaFiltros(t,q,ignorar){
+  const f=rkF;
+  if(ignorar!=='etapa'){
+    const col=colunaDaTarefa(t);
+    if(f.etapa==='todas'){/* tudo */}
+    else if(f.etapa){if(col!==f.etapa)return false;}
+    else if(col==='concluido'&&ignorar!=='concluidas')return false;
+  }
+  if(f.resp&&!tarefaDaPessoa(t,f.resp))return false;
+  if(f.semResp&&t.resp)return false;
+  if(f.cli&&t.cid!==f.cli)return false;
+  if(f.proc&&t.pid!==f.proc)return false;
+  if(f.tipo&&t.tipo!==f.tipo)return false;
+  if(f.prio!==''&&f.prio!==undefined&&f.prio!==null){
+    if(f.prio==='normal'?!!t.prioridade:(t.prioridade||'')!==f.prio)return false;
+  }
+  if(f.atrasadas&&!tarefaAtrasada(t))return false;
+  if(f.fatais&&!t.prazoFatal)return false;
+  if(f.semPrazo&&(t.prazo||t.prazoFatal))return false;
+  if(f.conferir&&!t.conferir)return false;
+  if(f.periodo){
+    const fx=rkPeriodoFaixa(f.periodo);
+    const datas=f.fatais?[t.prazoFatal]:[t.prazo,t.prazoFatal];
+    if(fx&&!datas.some(d=>d&&d>=fx[0]&&d<=fx[1]))return false;
+  }
+  return tarefaCasaBusca(t,q);
+}
+function rkFiltrosAtivos(){
+  const out=[];
+  const f=rkF;
+  if(f.resp)out.push(['resp','Responsável: '+f.resp]);
+  if(f.semResp)out.push(['semResp','Sem responsável']);
+  if(f.cli)out.push(['cli','Cliente: '+(nomeCliente(f.cli)||'—')]);
+  if(f.proc){const p=processoPorId(f.proc);out.push(['proc','Processo: '+(p?(p.numCNJ||p.num):'—')]);}
+  if(f.tipo)out.push(['tipo','Categoria: '+tipoInfo(f.tipo).lbl]);
+  if(f.etapa)out.push(['etapa','Etapa: '+(f.etapa==='todas'?'todas, inclusive concluídas':colunaInfo(f.etapa).lbl)]);
+  if(f.prio)out.push(['prio','Prioridade: '+(f.prio==='normal'?'Normal':prioInfo(f.prio).lbl)]);
+  if(f.periodo){const p=RK_PERIODOS.find(x=>x.k===f.periodo);out.push(['periodo',(f.fatais?'Fatal · ':'')+(p?p.lbl:f.periodo)]);}
+  if(f.atrasadas)out.push(['atrasadas','Atrasadas']);
+  if(f.fatais)out.push(['fatais','Com prazo fatal']);
+  if(f.semPrazo)out.push(['semPrazo','Sem prazo']);
+  if(f.conferir)out.push(['conferir','A conferir (DJEN)']);
+  return out;
+}
+function rkSetFiltro(k,v){
+  if(typeof RK_FILTRO_VAZIO[k]==='boolean')rkF[k]=v===undefined?!rkF[k]:!!v;
+  else rkF[k]=v||'';
+  if(k==='cli'&&v&&rkF.proc){const p=processoPorId(rkF.proc);if(p&&p.cid!==v)rkF.proc='';}
+  rkColLimite={};rkListaLimite=200;
+  renderRotina();
+}
+function rkLimparFiltro(k){rkF[k]=RK_FILTRO_VAZIO[k];renderRotina();}
+function rkLimparTudo(){rkF={...RK_FILTRO_VAZIO};rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';renderRotina();}
+// indicadores: atalhos que aplicam um recorte (clicar de novo desfaz)
+function rkAtalho(k){
+  const ativo=rkAtalhoAtivo(k);
+  const novo={...RK_FILTRO_VAZIO,resp:rkF.resp};
+  if(!ativo){
+    if(k==='atrasadas')novo.atrasadas=true;
+    else if(k==='andamento')novo.etapa='andamento';
+    else if(k==='revisao')novo.etapa='revisao';
+    else if(k==='fatais'){novo.fatais=true;novo.periodo='7';}
+  }
+  rkF=novo;
+  if(!['quadro','mesa','lista','calendario'].includes(rkAba()))mudarAbaRotina('quadro');
+  else renderRotina();
+}
+function rkAtalhoAtivo(k){
+  const f=rkF;
+  if(k==='atrasadas')return f.atrasadas&&!f.etapa&&!f.fatais;
+  if(k==='andamento')return f.etapa==='andamento'&&!f.atrasadas;
+  if(k==='revisao')return f.etapa==='revisao'&&!f.atrasadas;
+  if(k==='fatais')return f.fatais&&f.periodo==='7';
+  return false;
 }
 
-// ─── AGRUPAMENTO ──────────────────────────────────────────
-function grupoDaTarefa(t,hoje,amanha,fim7){
-  if(t.status==='concluido')return 'concluidas';
-  if(!t.prazo)return 'semprazo';
-  if(t.prazo<hoje)return 'atrasadas';
-  if(t.prazo===hoje)return 'hoje';
-  if(t.prazo===amanha)return 'amanha';
-  if(t.prazo<=fim7)return 'semana';
-  return 'proximas';
+// ─── ORDENAÇÃO ───────────────────────────────────────────
+function rkComparador(modo){
+  const pr=t=>prioInfo(t.prioridade).rank;
+  const dt=t=>dataChave(t)||'9999-99-99';
+  if(modo==='prioridade')return (a,b)=>pr(a)-pr(b)||(dt(a)<dt(b)?-1:dt(a)>dt(b)?1:0);
+  if(modo==='fatal')return (a,b)=>{const fa=a.prazoFatal||'9999',fb=b.prazoFatal||'9999';return fa<fb?-1:fa>fb?1:(dt(a)<dt(b)?-1:dt(a)>dt(b)?1:pr(a)-pr(b));};
+  if(modo==='recentes')return (a,b)=>(b.criadoEm||0)-(a.criadoEm||0);
+  if(modo==='titulo')return (a,b)=>String(a.titulo).localeCompare(String(b.titulo),'pt-BR');
+  // padrão: o que vence primeiro; empate decide a prioridade e depois a hora
+  return (a,b)=>{const da=dt(a),db=dt(b);if(da!==db)return da<db?-1:1;return pr(a)-pr(b)||((a.hora||'99')<(b.hora||'99')?-1:1);};
 }
-const GRUPOS_AGENDA=[
-  {k:'atrasadas',lbl:'Atrasadas',cor:'var(--red)',dica:'conclua ou renegocie a data ainda hoje'},
-  {k:'hoje',lbl:'Hoje',cor:'var(--amber)'},
-  {k:'amanha',lbl:'Amanhã',cor:'var(--blue)'},
-  {k:'semana',lbl:'Próximos 7 dias',cor:'var(--navy-soft)'},
-  {k:'semprazo',lbl:'Sem prazo',cor:'var(--silver)',dica:'tarefa sem data tende a ficar para depois — defina uma'},
-  {k:'proximas',lbl:'Mais adiante',cor:'var(--silver-dark)',fechado:true},
-  {k:'concluidas',lbl:'Concluídas',cor:'var(--green)',fechado:true},
-];
-function ordenarAgenda(a,b){
-  const pa=a.prazo||'9999',pb=b.prazo||'9999';
-  if(pa!==pb)return pa<pb?-1:1;
-  const fa=a.prazoFatal||'9999',fb=b.prazoFatal||'9999';
-  if(fa!==fb)return fa<fb?-1:1;
-  return (a.hora||'99')<(b.hora||'99')?-1:1;
-}
-// etapa do fluxo, usada como rótulo na linha e como critério de agrupamento
-function etapaDaTarefa(t){
-  if(t.status==='concluido')return {k:'concluida',lbl:'concluída',cls:'ok',ico:'circle-check'};
-  if(t.conferir)return {k:'conferir',lbl:'conferir',cls:'conferir',ico:'alert-triangle'};
-  if(t.revPede){
-    const prox=revProximaAcao(t), quem=revisorDa(t);
-    if(!prox)return {k:'revok',lbl:t.revEstado==='aprovado'?'aprovada':'revisada',cls:'ok',ico:'circle-check'};
-    if(!t.revEnviado){
-      if(EU&&EU.nome===t.resp)return {k:'enviar',lbl:'enviar p/ '+(prox==='aprovar'?'aprovação':'revisão'),cls:'enviar',ico:'send',
-        acao:`enviarParaRevisao('${t.id}')`};
-      return {k:'elaboracao',lbl:'em elaboração',cls:'',ico:'pencil'};
-    }
-    const souEu=EU&&EU.nome===quem;
-    return {k:'revisar',lbl:souEu?(prox==='aprovar'?'aprovar':'revisar'):'aguarda '+quem,cls:'revisar',ico:'eye',
-      acao:souEu?`marcarRevisao('${t.id}','${prox}')`:''};
+
+// ─── NAVEGAÇÃO ENTRE ABAS ─────────────────────────────────
+function mudarAbaRotina(a){
+  if(!RK_ABAS.includes(a))a='quadro';
+  // o recorte "só concluídas" é da lista; no quadro ele esconderia as abertas
+  if((a==='quadro'||a==='mesa')&&(rkF.etapa==='concluido'||rkF.etapa==='todas'))rkF.etapa='';
+  rotinaPref.aba=a;salvarPrefRotina();
+  if(a==='projetos'){
+    blocosRecolhidos['projetos:painel']=false;
+    try{localStorage.setItem(LS_RECOLHIDAS,JSON.stringify(blocosRecolhidos))}catch(e){}
   }
-  if(t.status==='andamento')return {k:'andamento',lbl:'em andamento',cls:'andamento',ico:'player-play'};
-  return {k:'pendente',lbl:'pendente',cls:'',ico:''};
+  rkColLimite={};
+  renderRotina();
 }
-const ORDEM_ETAPA=['conferir','revisar','enviar','andamento','elaboracao','pendente','revok','concluida'];
-function agruparTarefas(ts){
-  const modo=rotinaAgrupar();
-  const hoje=hojeISO(), amanha=isoAdd(hoje,1), fim7=isoAdd(hoje,7);
-  const mapa={};
-  const push=(k,lbl,cor,dica,fechado,ordem)=>{
-    if(!mapa[k])mapa[k]={k,lbl,cor,dica,fechado,ordem,itens:[]};
-    return mapa[k];
-  };
-  if(modo==='prazo'){
-    GRUPOS_AGENDA.forEach((g,i)=>push(g.k,g.lbl,g.cor,g.dica,!!g.fechado,i));
-    ts.forEach(t=>mapa[grupoDaTarefa(t,hoje,amanha,fim7)].itens.push(t));
-  }else if(modo==='tipo'){
-    tiposTarefa().forEach((x,i)=>push('t:'+x.key,x.lbl,x.cor,'',false,i));
-    ts.forEach(t=>{const i=tipoInfo(t.tipo);push('t:'+i.key,i.lbl,i.cor,'',false,99).itens.push(t)});
-  }else if(modo==='resp'){
-    RESP.forEach((r,i)=>push('r:'+r,r,'var(--navy-soft)','',false,i));
-    ts.forEach(t=>push('r:'+(t.resp||'—'),t.resp||'Sem responsável','var(--silver)','',false,99).itens.push(t));
-  }else{
-    ts.forEach(t=>{
-      const e=etapaDaTarefa(t);
-      push('e:'+e.k,e.lbl,'var(--navy-soft)','',e.k==='concluida',ORDEM_ETAPA.indexOf(e.k)).itens.push(t);
-    });
-  }
-  return Object.values(mapa).filter(g=>g.itens.length)
-    .sort((a,b)=>a.ordem-b.ordem)
-    .map(g=>{g.itens.sort(ordenarAgenda);return g});
+// compatibilidade com quem chamava as "visões" da versão anterior
+function mudarVisaoRotina(k){
+  const mapa={mesa:'mesa',projetos:'projetos',desempenho:'desempenho',recados:'recados',concluidas:'lista'};
+  if(k==='djen'){abrirPainelPublicacoes('revisar');return;}
+  if(k==='concluidas'){rkF={...RK_FILTRO_VAZIO,etapa:'concluido'};}
+  else if(k==='atrasadas'){rkF={...RK_FILTRO_VAZIO,atrasadas:true};}
+  else if(k==='fatais'){rkF={...RK_FILTRO_VAZIO,fatais:true};}
+  else if(k==='semprazo'){rkF={...RK_FILTRO_VAZIO,semPrazo:true};}
+  else if(k==='revmim'){rkF={...RK_FILTRO_VAZIO,etapa:'revisao'};}
+  mudarAbaRotina(mapa[k]||'quadro');
+}
+function filtroHorizonte(h){mudarVisaoRotina(h)}
+function irParaDesempenho(){mudarAbaRotina('desempenho')}
+function buscaRotina(v){rotinaBusca=v;rkColLimite={};renderRotina();}
+function rkOrdenar(v){rotinaPref.ordem=v;salvarPrefRotina();renderRotina();}
+function rkAlternarLateral(){rotinaPref.fatais=!rkLateral();salvarPrefRotina();renderRotina();}
+function abrirConcluidasRotina(){rkF={...RK_FILTRO_VAZIO,etapa:'concluido'};mudarAbaRotina('lista');}
+
+// abre um lead diretamente a partir de uma tarefa
+function abrirLeadDeTarefa(leadId,leadMod){
+  navegarPara('trab');
+  mudarTipoTriagem(leadMod);
+  if(leadMod==='civel')abrirLeadCivel(leadId);else abrirLead(leadId);
 }
 
 // ─── RENDER PRINCIPAL ─────────────────────────────────────
+// Tela em três faixas finas antes do quadro: (1) título, visualizações,
+// busca e nova tarefa; (2) indicadores-atalho à esquerda e, à direita,
+// responsável, filtros (popover), ordenação e o botão do painel de prazos
+// fatais; (3) só quando há recorte ativo, as etiquetas removíveis.
+// O resto da altura é do quadro.
+let rkPopFiltros=false, rkPopMais=false;
 function renderRotina(){
-  const v=visaoRotina(), pessoa=rotinaPessoa();
-  const base=tarefasDaRotina();
+  const view=document.getElementById('view-rotina');
+  if(!view||!DB)return;
+  const aba=rkAba();
+  const escopo=rkEscopo();
   const q=semAcento(rotinaBusca.trim());
+  const ehTarefas=['quadro','mesa','lista','calendario'].includes(aba);
 
-  renderViewsRotina(base,v,pessoa);
-  renderPlacarRotina(base);
-  renderAvisosRotina();
-  renderRapidaRotina(pessoa);
+  renderAbasRotina(aba);
+  renderBarraRotina(escopo,q,ehTarefas);
 
-  const tab=document.getElementById('rotina-tabela');
+  const areas={quadro:'rk-area-quadro',lista:'rk-area-lista',calendario:'rk-area-cal'};
+  const atual=aba==='mesa'?'quadro':aba;
+  Object.entries(areas).forEach(([k,id])=>{const el=document.getElementById(id);if(el)el.style.display=k===atual?'':'none';});
   const pan=document.getElementById('rotina-painel');
-  const det=document.getElementById('rot-detalhe');
-  const sel=document.getElementById('rot-agrupar-wrap');
-  const selIn=document.getElementById('rot-agrupar');
-  if(selIn&&selIn.value!==rotinaAgrupar())selIn.value=rotinaAgrupar();
-
-  if(v.painel){
-    if(tab)tab.style.display='none';
-    if(det)det.style.display='none';
-    if(sel)sel.style.display='none';
-    if(pan){
-      pan.classList.add('on');
-      ['desempenho','projetos','recados'].forEach(k=>{
-        const el=document.getElementById('painel-'+k);
-        if(el)el.classList.toggle('on',k===v.painel);
-      });
-    }
-  }else{
-    if(pan)pan.classList.remove('on');
-    if(tab)tab.style.display='';
-    if(det)det.style.display='';
-    if(sel)sel.style.display='';
-    renderTabelaRotina(base.filter(t=>v.fn(t)&&tarefaCasaBusca(t,q)));
-    renderDetalheRotina();
+  if(pan){
+    pan.classList.toggle('on',!ehTarefas);
+    ['desempenho','projetos','recados'].forEach(k=>{const el=document.getElementById('painel-'+k);if(el)el.classList.toggle('on',k===aba);});
   }
-  renderCrumbRotina(v,base,q);
+  if(atual==='quadro')renderQuadroRotina(escopo,q);
+  else if(atual==='lista')renderListaRotina(escopo,q);
+  else if(atual==='calendario')renderCalendarioRotina(escopo,q);
 
+  renderGavetaRotina();
   renderChatGeral();
   renderProjetos();
   renderDesempenhoRotina();
 }
 
-function renderCrumbRotina(v,base,q){
-  const el=document.getElementById('rot-crumb');
+const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message'}};
+function renderAbasRotina(aba){
+  const el=document.getElementById('rk-abas');
   if(!el)return;
-  const pessoa=rotinaPessoa();
-  let n='';
-  if(!v.painel){
-    const total=base.filter(t=>v.fn(t)&&tarefaCasaBusca(t,q)).length;
-    n=' · '+total+' tarefa'+(total===1?'':'s');
-  }
-  el.innerHTML=`<i class="ti ti-chevron-right"></i><b>${esc(v.lbl)}</b>${n}`
-    +(pessoa!=='todos'?` <span class="et" style="margin-left:4px">só ${esc(pessoa)}</span>`:'')
-    +(q?` <span class="et" style="margin-left:4px">busca “${esc(rotinaBusca.trim())}”</span>`:'');
-}
-
-function renderViewsRotina(base,atual,pessoa){
-  const el=document.getElementById('rot-views');
-  if(!el)return;
-  const contar=v=>v.contar?v.contar():(v.fn?base.filter(v.fn).length:null);
-  let h='';
-  visoesRotina().forEach(v=>{
-    if(v.g){h+=`<div class="rv-grupo">${esc(v.g)}</div>`;return;}
-    const n=contar(v);
-    const cls=[v.k===atual.k?'on':'',v.alerta&&n?'alerta':'',v.ambar&&n?'ambar':'',(n===0&&v.fn&&v.k.startsWith('tipo:'))?'sumida':''].filter(Boolean).join(' ');
-    const ico=v.cor?`<span class="rv-dot" style="background:${v.cor}"></span>`:`<i class="ti ti-${v.ico}"></i>`;
-    h+=`<button type="button" class="rv ${cls}" onclick="mudarVisaoRotina('${v.k}')" title="${esc(v.lbl)}">
-      ${ico}<span class="rv-tx">${esc(v.lbl)}</span>${n===null?'':`<span class="rv-n">${n}</span>`}</button>`;
-  });
-  h+=`<div class="rv-grupo">Filtrar por sócio</div>`;
-  const abertas=DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido');
-  RESP.forEach(r=>{
-    const av=corResp(r);
-    h+=`<button type="button" class="rv ${pessoa===r?'on':''}" onclick="mudarPessoaRotina('${esc(r)}')" title="Ver só as tarefas de ${esc(r)}">
-      <span class="rv-av" style="background:${av[0]};color:${av[1]}">${avatarResp(r)}</span>
-      <span class="rv-tx">${esc(r)}</span>
-      <span class="rv-n">${abertas.filter(t=>tarefaDaPessoa(t,r)).length}</span></button>`;
-  });
-  el.innerHTML=h;
-}
-
-function renderPlacarRotina(base){
-  const el=document.getElementById('rotina-stats');
-  if(!el)return;
-  const hoje=hojeISO(), amanha=isoAdd(hoje,1), fim7=isoAdd(hoje,7);
-  const abertas=base.filter(t=>t.status!=='concluido');
-  const cont={atrasadas:0,hoje:0,amanha:0,semana:0,proximas:0,semprazo:0,concluidas:0};
-  abertas.forEach(t=>cont[grupoDaTarefa(t,hoje,amanha,fim7)]++);
-  const maisAntiga=abertas.reduce((m,t)=>t.prazo&&t.prazo<hoje&&(!m||t.prazo<m)?t.prazo:m,'');
-  const fataisHoje=abertas.filter(t=>t.prazoFatal===hoje).length;
-  const r30=resumoConclusao(base.filter(t=>t.status==='concluido'&&t.concluidoEm&&t.concluidoEm>=isoAdd(hoje,-30)));
-  const pct=r30.pctNoPrazo;
-  const corPct=pct===null?'var(--silver)':pct>=85?'var(--green)':pct>=65?'var(--amber)':'var(--red)';
-  const visaoAtiva=rotinaPref.visao;
-  const box=(k,c,lbl,val,sub,alerta,extra)=>`<button type="button" class="rp-box ${visaoAtiva===k?'sel':''}" data-c="${c}" data-alerta="${alerta?1:0}" onclick="mudarVisaoRotina('${k}')">
-      <div class="rp-lbl">${lbl}</div><div class="rp-val">${val}</div>${extra||''}<div class="rp-sub">${sub}</div></button>`;
-  el.innerHTML=
-    box('atrasadas','red','Atrasadas',cont.atrasadas,maisAntiga?'a mais antiga venceu há '+diasEntreISO(maisAntiga,hoje)+'d':'nada vencido',cont.atrasadas>0)+
-    box('hoje','amber','Para hoje',cont.hoje,fataisHoje?fataisHoje+' prazo'+(fataisHoje>1?'s':'')+' fata'+(fataisHoje>1?'is':'l')+' hoje':cont.hoje?'entregas do dia':'nada marcado para hoje',false)+
-    box('mesa','blue','Em aberto',abertas.length,(cont.amanha+cont.semana)+' nos próximos 7 dias',false)+
-    box('desempenho','green','No prazo · 30 dias',pct===null?'—':pct+'%',
-      r30.comPrazo?r30.dentroDoPrazo+' de '+r30.comPrazo+' no prazo'+(r30.adiadas?' · '+r30.adiadas+' adiada'+(r30.adiadas>1?'s':''):''):'nenhuma conclusão com prazo',false,
-      `<div class="rp-meter"><span style="width:${pct||0}%;background:${corPct}"></span></div>`);
-}
-
-function renderAvisosRotina(){
-  const el=document.getElementById('rotina-avisos');
-  if(!el)return;
-  let h='';
+  const eu=EU&&EU.nome;
+  const nMesa=eu?DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido'&&tarefaDaPessoa(t,eu)).length:0;
+  const nProj=typeof projetosEmAndamento==='function'?projetosEmAndamento().length:0;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const nConf=tarefasConferir().filter(t=>tarefaDaPessoa(t,rotinaPessoa())).length;
-  if(nPub)h+=`<div class="rot-aviso ambar"><i class="ti ti-news"></i><span><b>${nPub} publicaç${nPub>1?'ões':'ão'} do DJEN para revisar.</b>${nConf?' Os prazos já foram calculados e estão marcados “conferir”.':''}</span><button class="btn-sec" onclick="abrirPainelPublicacoes('revisar')">Revisar</button></div>`;
-  else if(nConf&&rotinaPref.visao!=='conferir')h+=`<div class="rot-aviso ambar"><i class="ti ti-alert-triangle"></i><span><b>${nConf} prazo${nConf>1?'s':''} ou audiência${nConf>1?'s':''}</b> lido${nConf>1?'s':''} do DJEN aguardando conferência.</span><button class="btn-sec" onclick="mudarVisaoRotina('conferir')">Conferir</button></div>`;
-  el.innerHTML=h;
+  const b=(k,lbl,n)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-aba ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')">${lbl}${n?`<em>${n}</em>`:''}</button>`;
+  const item=(acao,ico,lbl,extra,on)=>`<button type="button" class="rk-menu-it ${on?'on':''}" onclick="rkFecharPops();${acao}"><i class="ti ti-${ico}"></i><span>${lbl}</span>${extra||''}</button>`;
+  const painel=RK_PAINEIS[aba];
+  el.innerHTML=b('quadro','Quadro')+b('mesa','Minha mesa',nMesa)+b('lista','Lista')+b('calendario','Calendário')
+    +(painel?`<button type="button" class="rk-aba on" aria-selected="true"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</button>`:'')
+    +`<span class="rk-pop-wrap">
+        <button type="button" class="rk-aba rk-aba-mais ${rkPopMais?'aberto':''}" onclick="rkAlternarPop('mais',event)" title="Projetos, cumprimento de prazos, recados e ajustes do quadro" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+        <div class="rk-pop rk-menu ${rkPopMais?'on':''}" id="rk-pop-mais" role="menu">
+          ${item(`mudarAbaRotina('projetos')`,'rocket','Projetos em andamento',nProj?`<em>${nProj}</em>`:'',aba==='projetos')}
+          ${item(`mudarAbaRotina('desempenho')`,'trending-up','Cumprimento de prazos','',aba==='desempenho')}
+          ${item(`mudarAbaRotina('recados')`,'message','Recados do escritório','',aba==='recados')}
+          <hr>
+          ${item(`abrirPainelPublicacoes('revisar')`,'news','Publicações do DJEN',nPub?`<em class="amb">${nPub}</em>`:'')}
+          ${item(`abrirConcluidasRotina()`,'history','Histórico de concluídas','')}
+          ${item(`abrirConfigColunas()`,'adjustments-horizontal','Colunas do quadro','')}
+        </div>
+      </span>`;
 }
 
-// ─── TABELA ───────────────────────────────────────────────
-function renderTabelaRotina(lista){
-  const el=document.getElementById('rotina-tabela');
+// faixa 2: indicadores + ferramentas (ou o "voltar" dos painéis)
+function renderBarraRotina(escopo,q,ehTarefas){
+  const el=document.getElementById('rk-barra');
+  const chips=document.getElementById('rk-chips');
   if(!el)return;
-  if(!lista.length){
-    el.innerHTML=`<div class="rt-vazio"><i class="ti ti-circle-check"></i>${
-      rotinaBusca.trim()?'Nenhuma tarefa encontrada para esta busca.':'Nada neste recorte.'}</div>`;
+  if(!ehTarefas){
+    const p=RK_PAINEIS[rkAba()]||{};
+    el.innerHTML=`<button type="button" class="rk-voltar" onclick="mudarAbaRotina('quadro')"><i class="ti ti-arrow-left"></i>Voltar ao quadro</button><span class="rk-voltar-tt">${esc(p.lbl||'')}</span>`;
+    if(chips)chips.innerHTML='';
     return;
   }
-  const grupos=agruparTarefas(lista);
-  let desenhadas=0, cortou=false;
-  let h=`<div class="rt-head"><span></span><span>Tarefa</span><span>Tipo</span><span>Resp</span><span>Etapa</span><span class="dir">Prazo</span><span></span></div>`;
-  grupos.forEach(g=>{
-    const chave='rt:'+rotinaAgrupar()+':'+g.k;
-    const fechado=blocoRecolhido(chave,!!g.fechado);
-    const itens=[];
-    g.itens.forEach(t=>{
-      if(fechado)return;
-      if(desenhadas>=ROT_LIMITE){cortou=true;return;}
-      desenhadas++;itens.push(rtRowHTML(t));
-    });
-    h+=`<button type="button" class="rt-grupo ${fechado?'fechado':''}" style="--c:${g.cor}" onclick="alternarBloco('${chave}',${!!g.fechado})">
-        <span class="barra"></span><span class="tt">${esc(g.lbl)}</span><span class="n">${g.itens.length}</span>
-        ${g.dica?`<span class="dica">${esc(g.dica)}</span>`:''}
-        <i class="ti ti-chevron-down chev"></i></button>
-      <div class="rt-corpo">${itens.join('')}</div>`;
-  });
-  if(cortou)h+=`<div class="rt-mais">Mostrando as ${ROT_LIMITE} primeiras. Use a busca ou um recorte do menu para filtrar.</div>`;
-  el.innerHTML=h;
-}
-
-function rtRowHTML(t){
-  const tp=tipoInfo(t.tipo), cli=nomeCliente(t.cid), p=processoPorId(t.pid), av=corResp(t.resp);
-  const e=etapaDaTarefa(t), done=t.status==='concluido', h=hojeISO();
-  const sub=[
-    cli,
-    p?(p.numCNJ||p.num):'',
-    t.leadId?'lead':'',
-    t.adiamentos?'adiada '+t.adiamentos+'x':'',
-    t.conferir?'lido do DJEN':'',
-    ehProjeto(t)?'projeto':'',
-  ].filter(Boolean).join(' · ');
-
-  let prazo;
-  if(done){
-    const ci=conclusaoInfo(t);
-    prazo=`<b class="ok">${esc(ci.txt)}</b>`;
-  }else if(!t.prazo){
-    prazo=`<input type="date" onclick="event.stopPropagation()" onchange="event.stopPropagation();definirPrazoRapido('${t.id}',this.value)" title="Defina o prazo desta tarefa">`;
-  }else{
-    const cls=t.prazo<h?'late':t.prazo===h?'soon':'';
-    prazo=`<b class="${cls}">${rotuloPrazoAgenda(t)}${t.hora?' · '+esc(t.hora):''}</b>`;
-    if(t.prazoFatal){
-      const df=diasEntreISO(h,t.prazoFatal);
-      prazo+=`<span title="Prazo fatal do processo"><i class="ti ti-flag" style="font-size:11px"></i>${df<0?'fatal vencido':'fatal '+fmtDataCurta(t.prazoFatal)}${df>=0&&df<=2?(df===0?' HOJE':' · '+df+'d'):''}</span>`;
-    }
-  }
-  const etapa=e.acao
-    ? `<span class="et ${e.cls} acao" onclick="event.stopPropagation();${e.acao}" title="${esc(e.lbl)}"><i class="ti ti-${e.ico}"></i>${esc(e.lbl)}</span>`
-    : `<span class="et ${e.cls}" title="${esc(revEstadoLbl(t)||e.lbl)}">${e.ico?`<i class="ti ti-${e.ico}"></i>`:''}${esc(e.lbl)}</span>`;
-
-  return `<div class="rt-row ${rotSel===t.id?'sel':''} ${done?'feita':''}" id="rt-${t.id}" onclick="selecionarTarefaRotina('${t.id}')">
-    <button class="rt-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}" title="${done?'Reabrir tarefa':'Concluir'}"><i class="ti ti-check"></i></button>
-    <span class="rt-nome"><b>${esc(t.titulo)}</b>${sub?`<span>${esc(sub)}</span>`:''}</span>
-    <span class="rt-tipo" style="--c:${tp.cor}"><i></i><span>${esc(tp.lbl)}</span></span>
-    <span class="rt-av" style="background:${av[0]};color:${av[1]}" title="${esc(t.resp||'')}">${avatarResp(t.resp)}</span>
-    <span class="rt-etapa">${etapa}</span>
-    <span class="rt-prazo">${prazo}</span>
-    <span class="rt-acoes"><button class="btn-ico" onclick="event.stopPropagation();abrirModalTarefa('${t.id}',null)" title="Abrir o formulário completo"><i class="ti ti-pencil"></i></button></span>
-  </div>`;
-}
-
-function rotuloPrazoAgenda(t){
-  const h=hojeISO();
-  if(t.prazo===h)return 'Hoje';
-  if(t.prazo===isoAdd(h,1))return 'Amanhã';
-  if(t.prazo<h){const d=diasEntreISO(t.prazo,h);return 'há '+d+' dia'+(d>1?'s':'');}
-  return fmtDataSem(t.prazo).replace(/\/\d{4}$/,'');
-}
-function selecionarTarefaRotina(id){
-  rotSel=(rotSel===id?null:id);
-  renderRotina();
-}
-
-// ─── PAINEL DE DETALHE ────────────────────────────────────
-function renderDetalheRotina(){
-  const el=document.getElementById('rot-detalhe');
-  if(!el)return;
-  const t=rotSel?DB.tarefas.find(x=>x.id===rotSel):null;
-  el.innerHTML=t?detalheTarefaHTML(t):detalhePadraoRotina();
-}
-
-function detalheTarefaHTML(t){
-  const tp=tipoInfo(t.tipo), c=t.cid&&DB.clientes.find(x=>x.id===t.cid), p=processoPorId(t.pid);
-  const av=corResp(t.resp), h=hojeISO(), done=t.status==='concluido';
-  const e=etapaDaTarefa(t), prox=revProximaAcao(t), quem=revisorDa(t);
-
-  const lin=(k,v,onclick)=>`<div class="rd-lin"><span class="k">${k}</span>`
-    +(onclick?`<span class="v link" onclick="${onclick}">${v}</span>`:`<span class="v">${v}</span>`)+`</div>`;
-  let linhas='';
-  if(c)linhas+=lin('Cliente',esc(c.curto||c.nome),`irParaCliente('${c.id}')`);
-  if(p)linhas+=lin('Processo',esc(p.numCNJ||p.num||'sem número'),`irParaProcesso('${p.id}')`);
-  if(t.leadId)linhas+=lin('Lead','abrir na Jornada Comercial',`abrirLeadDeTarefa('${t.leadId}','${t.leadMod}')`);
-  linhas+=lin('Tipo',`<span class="rt-tipo" style="--c:${tp.cor}"><i></i><span>${esc(tp.lbl)}</span></span>`);
-  linhas+=lin('Responsável',`<span class="rt-av" style="background:${av[0]};color:${av[1]}">${avatarResp(t.resp)}</span> ${esc(t.resp||'—')}`);
-  if(t.revPede)linhas+=lin('Revisor',esc(quem)+' · '+(REV_PEDE_LBL[t.revPede]||t.revPede).toLowerCase());
-  linhas+=lin('Prazo',t.prazo?esc(fmtDataSem(t.prazo))+(t.hora?' · '+esc(t.hora):''):'<span style="color:var(--t3);font-weight:500">sem prazo definido</span>');
-  if(t.prazoFatal)linhas+=lin('Prazo fatal',esc(fmtDataSem(t.prazoFatal)));
-  if(done)linhas+=lin('Concluída',esc(conclusaoInfo(t).txt.replace('✓ ','')));
-
-  let alerta='';
-  if(!done&&t.prazoFatal&&t.prazoFatal<=isoAdd(h,2)){
-    const df=diasEntreISO(h,t.prazoFatal);
-    alerta=`<div class="rd-alerta"><i class="ti ti-flag"></i><span><b>Prazo fatal ${df<0?'vencido':df===0?'hoje':'em '+df+' dia'+(df>1?'s':'')}</b>
-      <span>${df<0?'o prazo do processo já passou — trate como emergência.':'não há folga: o que não sair hoje atrasa o processo.'}</span></span></div>`;
-  }else if(!done&&t.conferir){
-    alerta=`<div class="rd-alerta ambar"><i class="ti ti-alert-triangle"></i><span><b>Prazo lido do DJEN</b>
-      <span>a data foi calculada automaticamente. Confira no processo antes de trabalhar nela.</span></span></div>`;
-  }else if(!done&&revPendenteRevisor(t)&&(!EU||EU.nome!==quem)){
-    alerta=`<div class="rd-alerta ambar"><i class="ti ti-eye"></i><span><b>Na mesa de ${esc(quem)}</b>
-      <span>enviada para ${prox==='aprovar'?'aprovação':'revisão'}${t.revEnviadoEm?' em '+esc(fmtDataHora(t.revEnviadoEm)):''} — só pode ser concluída depois que ${esc(quem)} responder.</span></span></div>`;
-  }else if(!done&&revAguardaEnvio(t)&&(!EU||EU.nome!==t.resp)){
-    alerta=`<div class="rd-alerta ambar"><i class="ti ti-hourglass-low"></i><span><b>Ainda com ${esc(t.resp)}</b>
-      <span>a peça precisa ser enviada para ${prox==='aprovar'?'aprovação':'revisão'} antes de ser concluída.</span></span></div>`;
-  }else if(t.revPede&&!prox){
-    alerta=`<div class="rd-alerta verde"><i class="ti ti-circle-check"></i><span><b>${t.revEstado==='aprovado'?'Aprovada':'Revisada'}${t.revPorQuem?' por '+esc(t.revPorQuem):''}</b>
-      <span>liberada para conclusão.</span></span></div>`;
-  }
-
-  let acoes='';
-  if(!done&&t.revPede&&prox&&!t.revEnviado&&(!EU||EU.nome===t.resp)){
-    acoes+=`<button class="rd-b1" onclick="enviarParaRevisao('${t.id}')"><i class="ti ti-send"></i>Enviar para ${prox==='aprovar'?'aprovação':'revisão'} de ${esc(quem)}</button>`;
-  }else if(!done&&revPendenteRevisor(t)&&EU&&EU.nome===quem){
-    acoes+=`<button class="rd-b1" onclick="marcarRevisao('${t.id}','${prox}')"><i class="ti ti-eye"></i>Marcar como ${prox==='aprovar'?'aprovada':'revisada'}</button>`;
-  }else if(!done&&revBloqueiaConclusao(t)){
-    // trava do fluxo: concluir aqui só mostraria um aviso, então o botão diz o que falta
-    const falta=t.revEnviado
-      ? (prox==='aprovar'?'aprovação':'revisão')+' de '+quem
-      : 'envio de '+t.resp;
-    acoes+=`<button class="rd-b2" onclick="mostrarToast(avisoRevConclusao(DB.tarefas.find(x=>x.id==='${t.id}')))" style="height:34px">
-      <i class="ti ti-lock"></i>Aguarda ${esc(falta)}</button>`;
-  }else if(!done){
-    acoes+=`<button class="rd-b1" onclick="concluirRapido('${t.id}')"><i class="ti ti-check"></i>Concluir tarefa</button>`;
-  }else{
-    acoes+=`<button class="rd-b1" onclick="reabrirTarefa('${t.id}')"><i class="ti ti-arrow-back-up"></i>Reabrir tarefa</button>`;
-  }
-  if(!done)acoes+=`<div class="dupla">
-      <button class="rd-b2" onclick="alternarAndamento('${t.id}')"><i class="ti ti-player-${t.status==='andamento'?'pause':'play'}"></i>${t.status==='andamento'?'Pendente':'Em andamento'}</button>
-      <button class="rd-b2" onclick="abrirModalTarefa('${t.id}',null)"><i class="ti ti-pencil"></i>Editar</button></div>`;
-  else acoes+=`<button class="rd-b2" onclick="abrirModalTarefa('${t.id}',null)"><i class="ti ti-pencil"></i>Editar tarefa</button>`;
-
-  let adiar='';
-  if(!done){
-    adiar=`<div class="rd-hist"><div class="rd-k">Adiar · fica registrado no cumprimento de prazos</div>
-      <div class="rd-acoes" style="margin-top:8px">
-        <div class="dupla">
-          <button class="rd-b2" onclick="adiarTarefa('${t.id}','dia')">+1 dia</button>
-          <button class="rd-b2" onclick="adiarTarefa('${t.id}','util')">Próximo dia útil</button>
-        </div>
-        <div class="dupla">
-          <button class="rd-b2" onclick="adiarTarefa('${t.id}','semana')">+1 semana</button>
-          <button class="rd-b2" onclick="abrirModalTarefa('${t.id}',null)">Outra data…</button>
-        </div>
-      </div></div>`;
-  }
-
-  const hist=[];
-  if(t.criadoEm)hist.push(['Criada'+(t.criadoPor?' por '+esc(t.criadoPor):''),fmtDataHora(t.criadoEm)]);
-  if(t.conferir)hist.push(['Prazo calculado a partir de publicação do DJEN','automático']);
-  if(t.adiamentos)hist.push(['Adiada '+t.adiamentos+'x'+(t.adiadaPor?' por '+esc(t.adiadaPor):''),t.prazoOriginal?'data original '+fmtData(t.prazoOriginal):'']);
-  if(t.revEnviadoEm)hist.push(['Enviada para '+(t.revPede==='aprovar'?'aprovação':'revisão'),fmtDataHora(t.revEnviadoEm)]);
-  if(t.revEm)hist.push([(t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+esc(t.revPorQuem):''),fmtDataHora(t.revEm)]);
-  if(done&&t.concluidoEm)hist.push(['Concluída',fmtData(t.concluidoEm)]);
-
-  return `<div class="rd-head"><div class="rd-k">Tarefa selecionada</div><h3>${esc(t.titulo)}</h3></div>
-    <div class="rd-body">
-      ${linhas}
-      ${alerta}
-      <div class="rd-acoes">${acoes}</div>
-      ${adiar}
-      ${hist.length?`<div class="rd-hist"><div class="rd-k">Histórico</div>
-        ${hist.map(x=>`<div class="rd-hi"><i></i><span>${x[0]}${x[1]?`<time>${esc(x[1])}</time>`:''}</span></div>`).join('')}</div>`:''}
-    </div>`;
-}
-
-// sem tarefa selecionada: o prazo fatal mais próximo e o que espera triagem
-function detalhePadraoRotina(){
-  const h=hojeISO();
-  const fatais=DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido'&&t.prazoFatal)
-    .sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:1);
-  const f=fatais[0];
-  let topo;
-  if(f){
-    const df=diasEntreISO(h,f.prazoFatal);
-    topo=`<button type="button" class="rd-fatal" style="display:block;width:100%;text-align:left;border:none;cursor:pointer" onclick="selecionarTarefaRotina('${f.id}')">
-      <div class="k">Prazo fatal mais próximo</div>
-      <div class="num">${df<0?'VENCIDO':df===0?'HOJE':df+(df===1?' dia':' dias')}</div>
-      <div class="k" style="opacity:.6">${esc(fmtDataSem(f.prazoFatal))}</div>
-      <div class="tt">${esc(f.titulo)}</div>
-      <div class="mt">${esc([nomeCliente(f.cid),f.resp].filter(Boolean).join(' · '))}</div></button>`;
-  }else{
-    topo=`<div class="rd-fatal calmo"><div class="k">Prazos fatais</div>
-      <div class="num">Nenhum</div><div class="mt" style="font-size:12px">Nenhuma tarefa em aberto tem prazo fatal do processo.</div></div>`;
-  }
+  const abertas=escopo.filter(t=>t.status!=='concluido');
+  const h=hojeISO(), fim7=isoAdd(h,7);
+  const nAtr=abertas.filter(tarefaAtrasada).length;
+  const nAnd=abertas.filter(t=>colunaDaTarefa(t)==='andamento').length;
+  const nRev=abertas.filter(t=>revPendenteRevisor(t)).length;
+  const nFat=abertas.filter(t=>t.prazoFatal&&t.prazoFatal>=h&&t.prazoFatal<=fim7).length;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const nConf=tarefasConferir().filter(t=>tarefaDaPessoa(t,rotinaPessoa())).length;
-  const eu=EU&&EU.nome;
-  const nRev=DB.tarefas.filter(t=>revPendenteRevisor(t)&&revisorDa(t)===eu).length;
-  const tr=[];
-  if(nPub)tr.push(['amb','news',nPub+' publicaç'+(nPub>1?'ões':'ão')+' do DJEN','para revisar e transformar em prazo',`abrirPainelPublicacoes('revisar')`]);
-  if(nConf)tr.push(['amb','alert-triangle',nConf+' prazo'+(nConf>1?'s':'')+' a conferir','lidos automaticamente — confira a data',`mudarVisaoRotina('conferir')`]);
-  if(nRev)tr.push(['nav','eye',nRev+' peça'+(nRev>1?'s':'')+' na sua mesa','aguardando sua revisão ou aprovação',`mudarVisaoRotina('revmim')`]);
+  const nConf=tarefasConferir().length;
+  const ind=(k,cls,ico,n,lbl,dica)=>`<button type="button" class="rk-ind ${cls} ${n?'tem':''} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}"><i class="ti ti-${ico}"></i><b>${n}</b>${lbl}</button>`;
+  let djen='';
+  if(nPub)djen=`<button type="button" class="rk-ind djen tem" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i><b>${nPub}</b>DJEN</button>`;
+  else if(nConf)djen=`<button type="button" class="rk-ind djen tem ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i><b>${nConf}</b>a conferir</button>`;
 
-  const prox=fatais.slice(0,4).map(t=>{
-    const df=diasEntreISO(h,t.prazoFatal);
-    return `<button type="button" class="rd-mini ${df<=0?'urg':''}" onclick="selecionarTarefaRotina('${t.id}')">
-      <span class="pt"></span><span class="tx"><b>${esc(t.titulo)}</b><span>${esc([nomeCliente(t.cid),t.resp].filter(Boolean).join(' · '))}</span></span>
-      <span class="d">${df<0?'vencido':df===0?'hoje':fmtDataCurta(t.prazoFatal)}</span></button>`;
+  const nAtivos=rkFiltrosAtivos().filter(([k])=>k!=='resp').length;
+  const ord=rkOrdem();
+  const ORD=[['prazo','Prazo'],['fatal','Prazo fatal'],['prioridade','Prioridade'],['recentes','Recentes'],['titulo','Título']];
+  const nFatPainel=abertas.filter(t=>t.prazoFatal&&t.prazoFatal<=isoAdd(h,30)).length;
+  const fatVenc=abertas.some(t=>t.prazoFatal&&t.prazoFatal<h);
+  el.innerHTML=`<div class="rk-indicadores">
+      ${ind('atrasadas','vermelho','alert-triangle',nAtr,'atrasada'+(nAtr===1?'':'s'),'Tarefas abertas com prazo interno ou fatal vencido')}
+      ${ind('andamento','','player-play',nAnd,'em andamento','Tarefas na coluna Em andamento')}
+      ${ind('revisao','','eye',nRev,'em revisão','Enviadas ao outro sócio e ainda sem revisão ou aprovação')}
+      ${ind('fatais','ambar','flag',nFat,'fata'+(nFat===1?'l':'is')+' em 7 dias','Prazos fatais de hoje até '+fmtDataCurta(fim7))}
+      ${djen}
+    </div>
+    <div class="rk-ferramentas">
+      <label class="rk-ctl ${rkF.resp?'on':''}" title="Filtrar por responsável"><i class="ti ti-user"></i>
+        <select onchange="rkSetFiltro('resp',this.value)"><option value="">Todos</option>${RESP.map(r=>`<option${rkF.resp===r?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
+      <span class="rk-pop-wrap">
+        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop('filtros',event)" aria-haspopup="dialog"><i class="ti ti-adjustments-horizontal"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
+        <div class="rk-pop rk-pop-filtros ${rkPopFiltros?'on':''}" id="rk-pop-filtros" role="dialog" aria-label="Filtros">${popFiltrosHTML(escopo,q)}</div>
+      </span>
+      ${rkAba()==='lista'||rkAba()==='calendario'?'':`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
+        <select onchange="rkOrdenar(this.value)">${ORD.map(([k,l])=>`<option value="${k}"${ord===k?' selected':''}>${l}</option>`).join('')}</select></label>
+      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica">
+        <i class="ti ti-flag"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`}
+    </div>`;
+
+  // faixa 3: só existe quando algo está recortando a visão
+  if(!chips)return;
+  const ativos=rkFiltrosAtivos();
+  if(!ativos.length&&!q){chips.innerHTML='';chips.style.display='none';return;}
+  chips.style.display='';
+  const total=abertas.length;
+  const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)&&t.status!=='concluido').length;
+  chips.innerHTML=`<span class="rk-cont"><b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}</span>`
+    +ativos.map(([k,l])=>`<button type="button" class="rk-chip" onclick="rkLimparFiltro('${k}')" title="Remover este filtro">${esc(l)}<i class="ti ti-x"></i></button>`).join('')
+    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca">“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
+    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar tudo</button>`;
+}
+
+// conteúdo do popover de filtros: os recortes menos usados no dia a dia
+function popFiltrosHTML(escopo,q){
+  const f=rkF;
+  const usados=escopo.filter(t=>t.status!=='concluido'||f.etapa==='concluido'||f.etapa==='todas');
+  const cids=[...new Set(usados.map(t=>t.cid).filter(Boolean))];
+  const clientes=ordenarPorNome(cids.map(id=>DB.clientes.find(c=>c.id===id)).filter(Boolean));
+  const pids=[...new Set(usados.filter(t=>!f.cli||t.cid===f.cli).map(t=>t.pid).filter(Boolean))];
+  const procs=pids.map(processoPorId).filter(Boolean).sort((a,b)=>String(a.numCNJ||a.num).localeCompare(String(b.numCNJ||b.num)));
+  const opt=(v,l,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(l)}</option>`;
+  const campo=(k,lbl,ops)=>`<label class="rk-pf-campo ${f[k]?'on':''}"><span>${lbl}</span><select onchange="rkSetFiltro('${k}',this.value)">${ops}</select></label>`;
+  const chk=(k,lbl,dica)=>`<label class="rk-pf-chk" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><span>${lbl}</span></label>`;
+  const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)).length;
+  return `<div class="rk-pf-grade">
+      ${campo('cli','Cliente',opt('','Todos',!f.cli)+clientes.map(c=>opt(c.id,c.curto||c.nome,f.cli===c.id)).join(''))}
+      ${campo('proc','Processo',opt('','Todos',!f.proc)+procs.map(p=>opt(p.id,(p.numCNJ||p.num)+(p.ativo?' · '+p.ativo:''),f.proc===p.id)).join(''))}
+      ${campo('tipo','Categoria',opt('','Todas',!f.tipo)+tiposTarefa().filter(x=>x.key!=='followup').map(x=>opt(x.key,x.lbl,f.tipo===x.key)).join(''))}
+      ${campo('etapa','Etapa',opt('','Abertas',!f.etapa)+colunasRotina().map(c=>opt(c.key,c.lbl,f.etapa===c.key)).join('')+opt('todas','Todas, inclusive concluídas',f.etapa==='todas'))}
+      ${campo('prio','Prioridade',opt('','Todas',!f.prio)+PRIORIDADES.map(p=>opt(p.k||'normal',p.lbl,f.prio===(p.k||'normal'))).join(''))}
+      ${campo('periodo','Prazo dentro de',opt('','Qualquer data',!f.periodo)+RK_PERIODOS.map(p=>opt(p.k,p.lbl,f.periodo===p.k)).join(''))}
+    </div>
+    <div class="rk-pf-chks">
+      ${chk('atrasadas','Atrasadas','Prazo interno ou fatal vencido')}
+      ${chk('fatais','Com prazo fatal','Só tarefas com prazo fatal processual')}
+      ${chk('semResp','Sem responsável','Tarefas ainda sem responsável definido')}
+      ${chk('semPrazo','Sem prazo','Tarefas sem prazo interno nem fatal')}
+      ${chk('conferir','A conferir (DJEN)','Prazos lidos do DJEN que ainda não foram conferidos')}
+    </div>
+    <div class="rk-pf-pe"><span><b>${mostradas}</b> tarefa${mostradas===1?'':'s'} no recorte</span>
+      <button type="button" class="rk-b0" onclick="rkLimparTudo()">Limpar</button>
+      <button type="button" class="rk-b1" onclick="rkFecharPops()">Pronto</button></div>`;
+}
+
+// popovers (filtros e menu "⋯"): ficam abertos entre um desenho e outro
+function rkAlternarPop(qual,ev){
+  if(ev)ev.stopPropagation();
+  const abrir=qual==='filtros'?!rkPopFiltros:!rkPopMais;
+  rkPopFiltros=qual==='filtros'&&abrir;
+  rkPopMais=qual==='mais'&&abrir;
+  rkSincronizarPops();
+}
+function rkFecharPops(){rkPopFiltros=false;rkPopMais=false;rkSincronizarPops();}
+function rkSincronizarPops(){
+  const pf=document.getElementById('rk-pop-filtros'), pm=document.getElementById('rk-pop-mais');
+  if(pf){pf.classList.toggle('on',rkPopFiltros);pf.previousElementSibling&&pf.previousElementSibling.classList.toggle('aberto',rkPopFiltros);}
+  if(pm){pm.classList.toggle('on',rkPopMais);pm.previousElementSibling&&pm.previousElementSibling.classList.toggle('aberto',rkPopMais);}
+}
+document.addEventListener('mousedown',e=>{
+  if(!rkPopFiltros&&!rkPopMais)return;
+  if(e.target.closest&&e.target.closest('.rk-pop-wrap'))return;
+  rkFecharPops();
+});
+function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';renderRotina();}
+
+// ─── QUADRO ──────────────────────────────────────────────
+function renderQuadroRotina(escopo,q){
+  const el=document.getElementById('rk-quadro');
+  const lat=document.getElementById('rk-lateral');
+  if(!el)return;
+  const cols=colunasRotina();
+  const cmp=rkComparador(rkOrdem());
+  const h=hojeISO(), corte=isoAdd(h,-RK_CONCL_DIAS);
+  const mapa={};cols.forEach(c=>mapa[c.key]=[]);
+  let totalConcl=0;
+  escopo.forEach(t=>{
+    const col=colunaDaTarefa(t);
+    if(col==='concluido'){
+      if(!rkPassaFiltros(t,q,'concluidas'))return;
+      if(rkF.etapa&&rkF.etapa!=='concluido'&&rkF.etapa!=='todas')return;
+      totalConcl++;
+      if(rkF.etapa!=='concluido'&&!(t.concluidoEm&&t.concluidoEm>=corte))return;
+    }else if(!rkPassaFiltros(t,q))return;
+    (mapa[col]||mapa.afazer).push(t);
+  });
+  const visiveis=rkF.etapa&&rkF.etapa!=='todas'?cols.filter(c=>c.key===rkF.etapa):cols;
+  el.classList.toggle('so-uma',visiveis.length===1);
+  const filtrado=!!(q||rkFiltrosAtivos().length);
+  el.innerHTML=visiveis.map(c=>{
+    let itens=mapa[c.key]||[];
+    if(c.key==='concluido')itens=itens.sort((a,b)=>(b.concluidoEm||'')<(a.concluidoEm||'')?-1:1);
+    else itens=itens.sort(cmp);
+    const lim=rkColLimite[c.key]||RK_COL_LIMITE;
+    const corpo=itens.slice(0,lim).map(cartaoRotinaHTML).join('');
+    const resto=itens.length-lim;
+    const podeCriar=c.key!=='concluido'&&c.key!=='revisao';
+    let pe='';
+    if(c.key==='concluido'){
+      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>itens.length?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
+    }else if(podeCriar){
+      pe=rkAddCol===c.key
+        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="Título da tarefa" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
+           <div class="rk-add-bt"><button type="button" class="rk-b1" onclick="rkCriarNaColuna('${c.key}')">Adicionar</button><button type="button" class="rk-b0" onclick="rkFecharAdd()">Cancelar</button>
+           <span>${rkF.resp?esc(rkF.resp):EU&&RESP.includes(EU.nome)?esc(EU.nome):'sem responsável'} · Enter</span></div></div>`
+        :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><i class="ti ti-plus"></i>Adicionar tarefa</button>`;
+    }
+    const n=itens.length;
+    return `<section class="rk-col" data-col="${c.key}" style="--c:${c.cor}" ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')">
+      <header class="rk-col-h" title="${esc(c.dica||'')}">
+        <span class="rk-col-dot"></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
+        ${c.key==='concluido'&&rkF.etapa!=='concluido'?`<span class="rk-col-sub">${RK_CONCL_DIAS} dias</span>`:''}
+        ${podeCriar?`<button type="button" class="rk-col-plus" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
+      </header>
+      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia">${c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias':filtrado?'Nada neste recorte':'Nenhuma tarefa'}</div>`}
+        ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}</div>
+      <footer class="rk-col-pe">${pe}</footer>
+    </section>`;
   }).join('');
 
-  return topo
-    +(tr.length?`<div class="rd-triagem">${tr.map(x=>`<button type="button" class="rd-tr ${x[0]}" onclick="${x[4]}">
-        <i class="ti ti-${x[1]}"></i><span class="tx"><b>${esc(x[2])}</b><span>${esc(x[3])}</span></span>
-        <i class="ti ti-chevron-right ir"></i></button>`).join('')}</div>`:'')
-    +(prox?`<div class="rd-lista"><div class="k">Prazos fatais a seguir</div>${prox}</div>`:'')
-    +`<div class="rd-lista" style="padding-top:0"><div class="rd-hi" style="color:var(--t3)"><i></i><span>Clique em uma linha da lista para ver cliente, processo, histórico e as ações da tarefa aqui.</span></div></div>`;
-}
-
-// ─── CRIAÇÃO RÁPIDA ───────────────────────────────────────
-const RR_ATALHOS=[
-  {k:'hoje',lbl:'Hoje',data:()=>hojeISO()},
-  {k:'amanha',lbl:'Amanhã',data:()=>isoAdd(hojeISO(),1)},
-  {k:'sexta',lbl:'Sexta',data:()=>proximaSexta()},
-  {k:'semana',lbl:'+7d',data:()=>isoAdd(hojeISO(),7)},
-];
-// próximo dia de expediente para tarefas internas (sem recesso forense)
-function proximoDiaTrabalho(iso){
-  let d=isoAdd(iso,1),g=0;
-  while((isoDow(d)===0||isoDow(d)===6||feriadosDoAno(+d.slice(0,4)).has(d))&&g++<15)d=isoAdd(d,1);
-  return d;
-}
-function proximaSexta(){
-  const h=hojeISO();let d=h,g=0;
-  while(isoDow(d)!==5&&g++<7)d=isoAdd(d,1);
-  return d;
-}
-function renderRapidaRotina(pessoa){
-  const sel=document.getElementById('rr-resp');
-  if(!sel)return;
-  if(sel.options.length!==RESP.length)sel.innerHTML=RESP.map(r=>`<option>${esc(r)}</option>`).join('');
-  if(!__rrIniciado){
-    sel.value=pessoa!=='todos'?pessoa:(EU&&RESP.includes(EU.nome)?EU.nome:'Cecília');
-    rrMarcarAtalho('hoje');
-    __rrIniciado=true;
+  if(lat){
+    lat.classList.toggle('on',rkLateral());
+    lat.innerHTML=rkLateral()?painelFataisHTML(escopo):'';
   }
-  document.getElementById('rr-datas').innerHTML=RR_ATALHOS.map(a=>`<button type="button" class="${rrAtalho===a.k?'on':''}" onclick="rrMarcarAtalho('${a.k}')">${a.lbl}</button>`).join('');
+  rkFocoAdd();
+  rkAjustarAltura();
+  requestAnimationFrame(rkAjustarAltura);
 }
-function rrMarcarAtalho(k){
-  rrAtalho=k;
-  const a=RR_ATALHOS.find(x=>x.k===k);
-  if(a)document.getElementById('rr-prazo').value=a.data();
-  document.querySelectorAll('#rr-datas button').forEach((b,i)=>b.classList.toggle('on',RR_ATALHOS[i]&&RR_ATALHOS[i].k===k));
+function rkMaisColuna(k){rkColLimite[k]=(rkColLimite[k]||RK_COL_LIMITE)+RK_COL_LIMITE;renderRotina();}
+// o quadro ocupa a altura que sobra da janela: cada coluna rola sozinha
+function rkAjustarAltura(){
+  const w=document.getElementById('rk-area-quadro');
+  // só mede com a tela visível: escondida, a posição vem zerada
+  if(!w||w.style.display==='none'||!w.offsetParent)return;
+  const top=w.getBoundingClientRect().top+window.scrollY;
+  const alt=Math.max(440,window.innerHeight-top-18);
+  w.style.setProperty('--rk-alt',alt+'px');
 }
-// tipo provável pelo título; o usuário corrige no formulário completo se precisar
-function tipoPeloTitulo(titulo){
-  const t=semAcento(titulo);
-  const regras=[['audiencia',/audiencia/],['inicial',/inicial/],['peticao',/peti|contesta|recurso|manifesta|replica|embargo|memoria|razoes|impugna/],
-    ['diligencia',/diligen|cartorio|protocol|despachar com|balcao/],['lead',/\blead\b|responder lead/]];
-  const keys=tiposTarefa().map(x=>x.key);
-  for(const [k,re] of regras)if(re.test(t)&&keys.includes(k))return k;
-  return keys.includes('outro')?'outro':keys[0];
+window.addEventListener('resize',()=>{if(typeof telaAtiva==='function'&&telaAtiva()==='rotina')rkAjustarAltura();});
+// ao entrar na aba (a tela pode ter sido desenhada antes, ainda escondida)
+(()=>{
+  const v=document.getElementById('view-rotina');
+  if(v&&typeof MutationObserver==='function')new MutationObserver(()=>{
+    if(v.classList.contains('active'))requestAnimationFrame(rkAjustarAltura);
+    else if(rotSel){   // saiu da aba: o painel da tarefa fecha junto
+      rotSel=null;
+      const g=document.getElementById('rk-gaveta'),veu=document.getElementById('rk-veu');
+      if(g){g.classList.remove('on');g.innerHTML='';}
+      if(veu)veu.classList.remove('on');
+    }
+  })
+    .observe(v,{attributes:true,attributeFilter:['class']});
+})();
+
+// Cartão enxuto: título, cliente, o prazo que mais importa e o responsável.
+// O prazo fatal, quando existe, é a data principal; o interno vira um texto
+// secundário. Categoria, processo, revisor e histórico ficam no painel da
+// tarefa. Os sinais restantes são ícones pequenos e neutros, com cor só
+// quando dizem algo (urgência, pendência, aprovação).
+function rkPrazoHTML(t){
+  if(t.status==='concluido'){
+    const ci=conclusaoInfo(t);
+    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-check"></i>${ci.data?fmtDataCurta(ci.data):'concluída'}</span>`;
+  }
+  const h=hojeISO();
+  if(t.prazoFatal){
+    const u=urgDe(t.prazoFatal);
+    let sec='';
+    if(t.prazo&&t.prazo!==t.prazoFatal){
+      const atr=t.prazo<h;
+      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}">interno ${esc(rotuloDia(t.prazo).toLowerCase())}</span>`;
+    }
+    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal ${esc(rotuloDia(t.prazoFatal).replace(/^(Hoje|Amanhã|Ontem)$/,m=>m.toLowerCase()))}</span>${sec}`;
+  }
+  if(t.prazo){
+    const u=urgDe(t.prazo);
+    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
+  }
+  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido">Sem prazo</span>`;
 }
-function criarTarefaRapida(){
-  const inp=document.getElementById('rr-titulo');
-  const titulo=inp.value.trim();
-  if(!titulo){inp.focus();return;}
-  const prazo=document.getElementById('rr-prazo').value;
-  const resp=document.getElementById('rr-resp').value;
-  const t={id:uid(),titulo,resp,tipo:tipoPeloTitulo(titulo),cid:null,prazo,hora:'',status:'pendente',concluidoEm:'',criadoEm:Date.now(),criadoPor:EU?EU.nome:''};
-  DB.tarefas.push(t);
-  inp.value='';
-  salvarDB();refreshUI();
-  mostrarToast('Incluída para '+resp+(prazo?' · '+fmtDataSem(prazo):' · sem prazo'),'Editar',()=>abrirModalTarefa(t.id,null));
-  setTimeout(()=>inp.focus(),30);
+function cartaoRotinaHTML(t){
+  const cli=t.cid&&DB.clientes.find(c=>c.id===t.cid), p=processoPorId(t.pid);
+  const done=t.status==='concluido';
+  const av=corResp(t.resp);
+  const sinais=[];
+  if(!done){
+    if(t.prioridade==='urgente')sinais.push(`<i class="ti ti-flag-3-filled s-verm" title="Prioridade urgente"></i>`);
+    else if(t.prioridade==='alta')sinais.push(`<i class="ti ti-flag-3-filled s-amb" title="Prioridade alta"></i>`);
+    if(t.conferir)sinais.push(`<i class="ti ti-alert-circle s-amb" title="Prazo lido do DJEN — confira antes de trabalhar nele"></i>`);
+    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
+    if(t.revPede&&t.resp){
+      const prox=revProximaAcao(t), quem=revisorDa(t);
+      if(!prox)sinais.push(`<i class="ti ti-circle-check s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
+      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye ${EU&&EU.nome===quem?'s-azul':''}" title="${esc(EU&&EU.nome===quem?'Aguarda a sua '+(prox==='aprovar'?'aprovação':'revisão'):'Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
+    }
+  }
+  const et=etapasDe(t);
+  if(et.length&&!done){const f=et.filter(x=>x.feita).length;sinais.push(`<span class="rk-sn ${f===et.length?'s-verde':''}" title="Checklist: ${f} de ${et.length}"><i class="ti ti-list-check"></i>${f}/${et.length}</span>`);}
+  const nc=Array.isArray(t.comentarios)?t.comentarios.length:0;
+  if(nc)sinais.push(`<span class="rk-sn" title="${nc} comentário${nc>1?'s':''}"><i class="ti ti-message-circle"></i>${nc}</span>`);
+  const sub=cli?(cli.curto||cli.nome):p?(p.numCNJ||p.num):'';
+  const subDica=[cli&&cli.nome,p&&(p.numCNJ||p.num)].filter(Boolean).join(' · ');
+  const bloq=revBloqueiaConclusao(t);
+  return `<article class="rk-card ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
+      ondragstart="rkDragStart(event,'${t.id}')" ondragend="rkDragEnd(event)" onclick="abrirTarefaRotina('${t.id}')" tabindex="0"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}">
+    <button type="button" class="rk-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}"
+      title="${done?'Reabrir':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'check':bloq?'lock':'check'}"></i></button>
+    <h4 class="rk-tit" title="${esc(t.titulo)}">${esc(t.titulo)}</h4>
+    ${sub?`<div class="rk-sub" title="${esc(subDica)}">${esc(sub)}</div>`:''}
+    <div class="rk-card-pe">
+      <div class="rk-pzs">${rkPrazoHTML(t)}</div>
+      ${sinais.length?`<div class="rk-sinais">${sinais.join('')}</div>`:''}
+      <span class="rk-av ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}" title="${t.resp?'Responsável: '+esc(t.resp):'Sem responsável'}">${t.resp?avatarResp(t.resp):'?'}</span>
+    </div>
+  </article>`;
 }
 
-// ─── AÇÕES RÁPIDAS ────────────────────────────────────────
+// ─── PAINEL RETRÁTIL: PRÓXIMOS PRAZOS FATAIS ─────────────
+// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica;
+// "mostrar mais" estende o horizonte de 30 em 30 dias.
+function painelFataisHTML(escopo){
+  const h=hojeISO(), fim7=isoAdd(h,7), lim=isoAdd(h,rkFatalDias);
+  const todas=escopo.filter(t=>t.status!=='concluido'&&t.prazoFatal).sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:a.prazoFatal>b.prazoFatal?1:0);
+  const lista=todas.filter(t=>t.prazoFatal<=lim);
+  const depois=todas.length-lista.length;
+  const grupos=[
+    {lbl:'Vencidos',cls:'atrasado',f:t=>t.prazoFatal<h},
+    {lbl:'Próximos 7 dias',cls:'semana',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
+    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',f:t=>t.prazoFatal>fim7},
+  ];
+  const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  let corpo='';
+  grupos.forEach(g=>{
+    const its=lista.filter(g.f);
+    if(!its.length)return;
+    corpo+=`<div class="rk-fg"><div class="rk-fg-h g-${g.cls}">${g.lbl}<em>${its.length}</em></div>`
+      +its.map(t=>{
+        const df=diasEntreISO(h,t.prazoFatal), u=urgDe(t.prazoFatal);
+        const cli=nomeCliente(t.cid);
+        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':diaSemanaCurto(t.prazoFatal)+' · em '+plural(df);
+        return `<button type="button" class="rk-fi u-${u} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
+          <span class="rk-fi-d"><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
+          <span class="rk-fi-tx"><b>${esc(t.titulo)}</b>
+            <span>${esc([cli||'sem cliente',t.resp||'sem responsável'].join(' · '))}</span>
+            <span class="rk-fi-q">${quando}</span></span>
+        </button>`;
+      }).join('')+'</div>';
+  });
+  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i>Nenhum prazo fatal em aberto até ${fmtDataCurta(lim)}.</div>`;
+  return `<div class="rk-lat-h"><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}</span>
+      <button type="button" class="rk-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
+    <div class="rk-lat-corpo">${corpo}
+      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()">Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
+        :rkFatalDias>30?`<button type="button" class="rk-col-mais" onclick="rkFatalDias=30;renderRotina()">Voltar aos próximos 30 dias</button>`:''}
+    </div>`;
+}
+function rkFatalMais(){rkFatalDias+=30;renderRotina();}
+
+// ─── CRIAÇÃO DIRETO NA COLUNA ────────────────────────────
+function rkAbrirAdd(col){rkAddCol=col;renderRotina();}
+function rkFecharAdd(){rkAddCol=null;renderRotina();}
+function rkFocoAdd(){
+  if(!rkAddCol)return;
+  const el=document.getElementById('rk-add-in');
+  if(el&&document.activeElement!==el){el.focus();}
+}
+function rkAddTecla(e,col){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();rkCriarNaColuna(col);}
+  else if(e.key==='Escape'){e.preventDefault();rkFecharAdd();}
+}
+function rkCriarNaColuna(col){
+  const el=document.getElementById('rk-add-in');
+  const titulo=(el&&el.value||'').trim();
+  if(!titulo){if(el)el.focus();return;}
+  const c=colunaInfo(col);
+  const resp=rkF.resp||(EU&&RESP.includes(EU.nome)?EU.nome:'');
+  const t={id:uid(),titulo,resp,tipo:rkF.tipo||tipoPeloTitulo(titulo),cid:rkF.cli||null,prazo:'',hora:'',
+    status:c.base==='andamento'?'andamento':'pendente',concluidoEm:'',criadoEm:Date.now(),criadoPor:EU?EU.nome:''};
+  if(rkF.proc){t.pid=rkF.proc;const p=processoPorId(rkF.proc);if(p&&p.cid)t.cid=p.cid;}
+  if(t.status==='andamento')t.iniciadoEm=Date.now();
+  if(col==='aguardando')t.aguardando={desde:Date.now(),por:EU?EU.nome:'',motivo:''};
+  else if(!c.sis)t.coluna=col;
+  registrarHistTarefa(t,'Criada na coluna '+c.lbl);
+  DB.tarefas.push(t);
+  el.value='';
+  salvarDB();refreshUI();
+  mostrarToast('Criada em '+c.lbl+(resp?' para '+resp:' sem responsável')+' · sem prazo','Detalhar',()=>abrirTarefaRotina(t.id));
+}
+
+// ─── ARRASTAR E SOLTAR ───────────────────────────────────
+function rkDragStart(e,id){
+  rkDrag=id;
+  try{e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';}catch(x){}
+  const t=DB.tarefas.find(x=>x.id===id);
+  requestAnimationFrame(()=>{
+    const card=document.getElementById('rk-'+id);if(card)card.classList.add('arrastando');
+    document.body.classList.add('rk-arrastando');
+    // antecipa onde o cartão não pode entrar, para não haver surpresa ao soltar
+    document.querySelectorAll('.rk-col').forEach(c=>{
+      const motivo=t?rkMotivoBloqueio(t,c.dataset.col):'';
+      c.classList.toggle('bloqueada',!!motivo);
+      c.title=motivo||'';
+      c.classList.toggle('origem',t&&colunaDaTarefa(t)===c.dataset.col);
+    });
+  });
+}
+function rkDragEnd(){
+  rkDrag=null;
+  document.body.classList.remove('rk-arrastando');
+  document.querySelectorAll('.rk-card.arrastando').forEach(c=>c.classList.remove('arrastando'));
+  document.querySelectorAll('.rk-col').forEach(c=>{c.classList.remove('alvo','bloqueada','origem');c.title='';});
+}
+function rkDragOver(e,col){
+  if(!rkDrag)return;
+  e.preventDefault();
+  const c=e.currentTarget;
+  // coluna barrada aceita o soltar só para explicar o motivo (o cartão não se move)
+  try{e.dataTransfer.dropEffect='move'}catch(x){}
+  if(!c.classList.contains('bloqueada'))c.classList.add('alvo');
+}
+function rkDragLeave(e){
+  const c=e.currentTarget;
+  if(!c.contains(e.relatedTarget))c.classList.remove('alvo');
+}
+function rkDrop(e,col){
+  e.preventDefault();
+  let id=rkDrag;
+  try{id=e.dataTransfer.getData('text/plain')||id;}catch(x){}
+  rkDragEnd();
+  if(id)moverTarefa(id,col);
+}
+
+// ─── MOVIMENTAÇÃO ENTRE ETAPAS ───────────────────────────
+// Regras do fluxo, valendo tanto para o arrastar quanto para o seletor
+// de etapa do painel da tarefa:
+//   · Concluídas: barrado enquanto a revisão/aprovação pedida não for cumprida.
+//   · Em revisão: exige responsável; sem pedido anterior, pede "revisar" ao
+//     outro sócio. Já revisada/aprovada e reenviada = nova rodada.
+//   · Sair de "Em revisão" para trás devolve a peça ao responsável.
+function rkMotivoBloqueio(t,col){
+  const atual=colunaDaTarefa(t);
+  if(col===atual)return '';
+  if(col==='concluido'&&revBloqueiaConclusao(t))return avisoRevConclusao(t);
+  if(col==='revisao'){
+    if(!t.resp)return 'Defina o responsável antes de enviar para revisão.';
+    if(!outroSocio(t.resp))return 'Não há outro sócio para revisar esta tarefa.';
+  }
+  return '';
+}
+function rkSnapshot(t){return JSON.parse(JSON.stringify(t))}
+function rkRestaurar(t,snap){Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,snap);}
+function moverTarefa(id,col,silencioso){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return false;
+  const de=colunaDaTarefa(t);
+  if(de===col)return false;
+  const motivo=rkMotivoBloqueio(t,col);
+  if(motivo){mostrarToast(motivo);return false;}
+  const snap=rkSnapshot(t);
+  const destino=colunaInfo(col), origem=colunaInfo(de);
+  const eu=EU?EU.nome:'';
+  const saiDaRevisao=de==='revisao'&&col!=='concluido';
+  __histSuprimir=true;
+  try{
+    if(saiDaRevisao){t.revEnviado=false;}
+    if(col!=='aguardando')delete t.aguardando;
+    if(destino.sis)delete t.coluna;
+    if(col==='concluido'){
+      aplicarStatusTarefa(t,'concluido');
+    }else if(col==='revisao'){
+      if(!t.revPede)t.revPede='revisar';
+      else if(!revProximaAcao(t)){delete t.revEstado;delete t.revEm;delete t.revPorQuem;}   // nova rodada
+      t.revEnviado=true;t.revEnviadoEm=Date.now();
+      aplicarStatusTarefa(t,'andamento');
+    }else if(col==='aguardando'){
+      t.aguardando={desde:Date.now(),por:eu,motivo:(snap.aguardando&&snap.aguardando.motivo)||''};
+      if(t.status==='concluido')aplicarStatusTarefa(t,'pendente');
+    }else if(destino.base==='andamento'){
+      aplicarStatusTarefa(t,'andamento');
+      if(!destino.sis)t.coluna=col;
+    }else{
+      aplicarStatusTarefa(t,'pendente');
+      if(!destino.sis)t.coluna=col;
+    }
+  }finally{__histSuprimir=false;}
+  let txt='Movida de '+origem.lbl+' para '+destino.lbl;
+  if(col==='revisao')txt='Enviada para '+(revProximaAcao(t)==='aprovar'?'aprovação':'revisão')+' de '+revisorDa(t);
+  else if(saiDaRevisao&&snap.revPede&&revProximaAcao(snap))txt='Devolvida ao responsável ('+destino.lbl+')';
+  registrarHistTarefa(t,txt);
+  salvarDB();refreshUI();
+  if(!silencioso){
+    let msg=col==='concluido'?(()=>{const ci=conclusaoInfo(t);return 'Concluída'+(ci&&ci.cat==='atrasada'?' com '+plural(ci.dias,' de atraso'):ci&&(ci.cat==='antecipada'||ci.cat==='noprazo')?' no prazo':'')})()
+      :col==='revisao'?txt:'Movida para '+destino.lbl;
+    if(col==='aguardando'&&!t.aguardando.motivo){
+      mostrarToast(msg+' · diga o que está pendente','Detalhar',()=>{rkFocoMotivo=true;abrirTarefaRotina(t.id);});
+      return true;
+    }
+    mostrarToast(msg+': '+t.titulo,'Desfazer',()=>{rkRestaurar(t,snap);salvarDB();refreshUI();});
+  }
+  return true;
+}
+let rkFocoMotivo=false;
+
+// ─── AÇÕES RÁPIDAS (também usadas por outras telas) ──────
 function concluirRapido(id){
   const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
   if(revBloqueiaConclusao(t)){mostrarToast(avisoRevConclusao(t));return;}
-  const antes={status:t.status,concluidoEm:t.concluidoEm};
+  const snap=rkSnapshot(t);
   aplicarStatusTarefa(t,'concluido');
-  const row=document.getElementById('rt-'+id);
-  if(row)row.classList.add('saindo');
+  const card=document.getElementById('rk-'+id);
+  if(card)card.classList.add('saindo');
   salvarDB();
-  setTimeout(refreshUI,200);
+  setTimeout(refreshUI,180);
   const ci=conclusaoInfo(t);
   const sufixo=ci&&ci.cat==='atrasada'?' com '+plural(ci.dias,' de atraso'):ci&&(ci.cat==='antecipada'||ci.cat==='noprazo')?' no prazo':'';
-  mostrarToast('Concluída'+sufixo+': '+t.titulo,'Desfazer',()=>{
-    t.status=antes.status;t.concluidoEm=antes.concluidoEm;salvarDB();refreshUI();
-  });
+  mostrarToast('Concluída'+sufixo+': '+t.titulo,'Desfazer',()=>{rkRestaurar(t,snap);salvarDB();refreshUI();});
 }
 function reabrirTarefa(id){
   const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
@@ -621,6 +824,7 @@ function alternarAndamento(id){
 }
 function definirPrazoRapido(id,val){
   const t=DB.tarefas.find(x=>x.id===id);if(!t||!val)return;
+  registrarHistTarefa(t,'Prazo interno definido: '+fmtData(val));
   t.prazo=val;salvarDB();refreshUI();
 }
 function registrarAdiamento(t){
@@ -634,12 +838,536 @@ function adiarTarefa(id,modo){
   const base=t.prazo&&t.prazo>=h?t.prazo:h;
   const nova=modo==='util'?proximoDiaTrabalho(base):modo==='semana'?isoAdd(base,7):isoAdd(base,1);
   if(t.prazoFatal&&nova>t.prazoFatal&&!confirm('A nova data ('+fmtData(nova)+') passa do PRAZO FATAL do processo ('+fmtData(t.prazoFatal)+').\n\nAdiar assim mesmo?'))return;
-  const anterior={prazo:t.prazo,prazoOriginal:t.prazoOriginal,adiamentos:t.adiamentos,adiadaEm:t.adiadaEm,adiadaPor:t.adiadaPor};
+  const snap=rkSnapshot(t);
   registrarAdiamento(t);
+  registrarHistTarefa(t,'Prazo interno adiado: '+(t.prazo?fmtData(t.prazo):'sem data')+' → '+fmtData(nova));
   t.prazo=nova;
   salvarDB();refreshUI();
-  mostrarToast('Adiada para '+fmtDataSem(nova),'Desfazer',()=>{Object.assign(t,anterior);if(!t.prazoOriginal)delete t.prazoOriginal;if(!t.adiamentos)delete t.adiamentos;salvarDB();refreshUI();});
+  mostrarToast('Adiada para '+fmtDataSem(nova),'Desfazer',()=>{rkRestaurar(t,snap);salvarDB();refreshUI();});
 }
+// próximo dia de expediente para tarefas internas (sem recesso forense)
+function proximoDiaTrabalho(iso){
+  let d=isoAdd(iso,1),g=0;
+  while((isoDow(d)===0||isoDow(d)===6||feriadosDoAno(+d.slice(0,4)).has(d))&&g++<15)d=isoAdd(d,1);
+  return d;
+}
+function proximaSexta(){
+  const h=hojeISO();let d=h,g=0;
+  while(isoDow(d)!==5&&g++<7)d=isoAdd(d,1);
+  return d;
+}
+// tipo provável pelo título; o usuário corrige depois se precisar
+function tipoPeloTitulo(titulo){
+  const t=semAcento(titulo);
+  const regras=[['audiencia',/audiencia/],['inicial',/inicial/],['peticao',/peti|contesta|recurso|manifesta|replica|embargo|memoria|razoes|impugna/],
+    ['diligencia',/diligen|cartorio|protocol|despachar com|balcao/],['lead',/\blead\b|responder lead/]];
+  const keys=tiposTarefa().map(x=>x.key);
+  for(const [k,re] of regras)if(re.test(t)&&keys.includes(k))return k;
+  return keys.includes('outro')?'outro':keys[0];
+}
+
+// ─── PAINEL DA TAREFA (gaveta lateral) ───────────────────
+// Abre por cima de qualquer visualização. Tudo é editável ali mesmo e
+// cada campo grava ao sair dele; o formulário completo continua disponível.
+function abrirTarefaRotina(id){
+  if(!DB.tarefas.some(x=>x.id===id))return;
+  rotSel=id;
+  if(telaAtiva()!=='rotina')navegarPara('rotina');
+  renderRotina();
+}
+// mantida para quem chama de fora (assessorias etc.)
+function selecionarTarefaRotina(id){abrirTarefaRotina(id)}
+function fecharTarefaRotina(){rotSel=null;renderRotina();}
+
+function renderGavetaRotina(){
+  const g=document.getElementById('rk-gaveta');
+  const veu=document.getElementById('rk-veu');
+  if(!g)return;
+  const t=rotSel?DB.tarefas.find(x=>x.id===rotSel):null;
+  if(!t){
+    if(rotSel)rotSel=null;
+    g.classList.remove('on');if(veu)veu.classList.remove('on');
+    g.innerHTML='';
+    document.querySelectorAll('.rk-card.sel,.rk-fi.sel,.rk-lin.sel').forEach(x=>x.classList.remove('sel'));
+    return;
+  }
+  // preserva o campo em foco: cada edição redesenha a gaveta
+  const ativo=document.activeElement;
+  const focoId=ativo&&g.contains(ativo)?ativo.id:'';
+  const rolagem=(g.querySelector('.rk-g-corpo')||{}).scrollTop||0;
+  g.innerHTML=gavetaHTML(t);
+  g.classList.add('on');if(veu)veu.classList.add('on');
+  const corpo=g.querySelector('.rk-g-corpo');if(corpo)corpo.scrollTop=rolagem;
+  let alvo=null;
+  if(rkFocoMotivo){alvo=document.getElementById('rk-g-motivo');rkFocoMotivo=false;}
+  else if(rkFocoChecklist){alvo=document.getElementById('rk-g-check-in');rkFocoChecklist=false;}
+  else if(rkFocoComentario){alvo=document.getElementById('rk-g-com-in');rkFocoComentario=false;}
+  else if(focoId)alvo=document.getElementById(focoId);
+  if(alvo)alvo.focus();
+}
+
+function gavetaHTML(t){
+  const tp=tipoInfo(t.tipo), c=t.cid&&DB.clientes.find(x=>x.id===t.cid), p=processoPorId(t.pid);
+  const done=t.status==='concluido', h=hojeISO();
+  const col=colunaDaTarefa(t), prox=revProximaAcao(t), quem=revisorDa(t);
+  const eu=EU&&EU.nome;
+  const opt=(v,l,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(l)}</option>`;
+
+  // etapa: seletor com as colunas (mesmas regras do arrastar)
+  const etapas=colunasRotina().map(cc=>{
+    const motivo=rkMotivoBloqueio(t,cc.key);
+    return `<button type="button" class="${cc.key===col?'on':''} ${motivo?'bloq':''}" style="--c:${cc.cor}" onclick="moverTarefa('${t.id}','${cc.key}')" title="${esc(motivo||cc.dica||cc.lbl)}">${esc(cc.lbl)}</button>`;
+  }).join('');
+
+  // alerta principal (o que pede atenção agora)
+  let alerta='';
+  if(!done&&t.prazoFatal&&t.prazoFatal<=isoAdd(h,2)){
+    const df=diasEntreISO(h,t.prazoFatal);
+    alerta=`<div class="rk-g-alerta vermelho"><i class="ti ti-flag"></i><span><b>Prazo fatal ${df<0?'vencido há '+plural(-df):df===0?'vence hoje':'em '+plural(df)}</b>
+      ${df<0?'O prazo do processo já passou — trate como emergência.':'Não há folga: o que não sair hoje atrasa o processo.'}</span></div>`;
+  }
+  if(!done&&t.conferir){
+    alerta+=`<div class="rk-g-alerta ambar"><i class="ti ti-alert-triangle"></i><span><b>${t.tipo==='audiencia'?'Audiência lida':'Prazo calculado'} automaticamente do DJEN</b>
+      Confira no processo antes de trabalhar nele.</span><button type="button" class="rk-b0" onclick="rkMarcarConferida('${t.id}')">Marcar como conferido</button></div>`;
+  }
+  if(!done&&revPendenteRevisor(t)&&eu!==quem){
+    alerta+=`<div class="rk-g-alerta roxo"><i class="ti ti-eye"></i><span><b>Na mesa de ${esc(quem)}</b>
+      Enviada para ${prox==='aprovar'?'aprovação':'revisão'}${t.revEnviadoEm?' em '+esc(fmtDataHora(t.revEnviadoEm)):''}; só pode ser concluída depois que ${esc(quem)} responder.</span></div>`;
+  }else if(t.revPede&&t.resp&&!prox){
+    alerta+=`<div class="rk-g-alerta verde"><i class="ti ti-circle-check"></i><span><b>${t.revEstado==='aprovado'?'Aprovada':'Revisada'}${t.revPorQuem?' por '+esc(t.revPorQuem):''}</b>Liberada para conclusão.</span></div>`;
+  }
+
+  // ação principal
+  let acao='';
+  if(done){
+    acao=`<button type="button" class="rk-g-b1" onclick="reabrirTarefa('${t.id}')"><i class="ti ti-arrow-back-up"></i>Reabrir tarefa</button>`;
+  }else if(t.revPede&&t.resp&&prox&&!t.revEnviado){
+    acao=`<button type="button" class="rk-g-b1" onclick="enviarParaRevisao('${t.id}')"><i class="ti ti-send"></i>Enviar para ${prox==='aprovar'?'aprovação':'revisão'} de ${esc(quem)}</button>`;
+  }else if(revPendenteRevisor(t)&&(eu===quem||(eu&&!RESP.includes(eu)))){
+    acao=`<button type="button" class="rk-g-b1" onclick="marcarRevisao('${t.id}','${prox}')"><i class="ti ti-${prox==='aprovar'?'thumb-up':'eye-check'}"></i>Marcar como ${prox==='aprovar'?'aprovada':'revisada'}</button>
+      <button type="button" class="rk-g-b2" onclick="moverTarefa('${t.id}','andamento')"><i class="ti ti-arrow-back"></i>Devolver para ajustes</button>`;
+  }else if(revBloqueiaConclusao(t)){
+    acao=`<button type="button" class="rk-g-b2" disabled title="${esc(avisoRevConclusao(t))}"><i class="ti ti-lock"></i>Aguarda ${t.revEnviado?(prox==='aprovar'?'aprovação':'revisão')+' de '+esc(quem):'envio de '+esc(t.resp)}</button>`;
+  }else{
+    acao=`<button type="button" class="rk-g-b1 verde" onclick="concluirRapido('${t.id}')"><i class="ti ti-check"></i>Concluir tarefa</button>`;
+  }
+
+  const clientes=ordenarPorNome(DB.clientes);
+  const procs=ordenarProcessosPorCliente(DB.processos.filter(x=>(x.status!=='Arquivado'||x.id===t.pid)&&(!t.cid||x.cid===t.cid||x.id===t.pid)));
+  const campo=(lbl,html,cls)=>`<div class="rk-g-campo ${cls||''}"><label>${lbl}</label>${html}</div>`;
+  const linkC=c?`<button type="button" class="rk-g-link" onclick="irParaCliente('${c.id}')" title="Abrir a ficha do cliente"><i class="ti ti-external-link"></i></button>`:'';
+  const linkP=p?`<button type="button" class="rk-g-link" onclick="irParaProcesso('${p.id}')" title="Abrir o processo"><i class="ti ti-external-link"></i></button>`:'';
+
+  const urgI=t.prazo&&!done?urgDe(t.prazo):'', urgF=t.prazoFatal&&!done?urgDe(t.prazoFatal):'';
+  const campos=
+    campo('Cliente',`<div class="rk-g-lnk"><select id="rk-g-cli" onchange="rkCampo('${t.id}','cid',this.value)">${opt('','— sem cliente —',!t.cid)}${clientes.map(x=>opt(x.id,x.nome,x.id===t.cid)).join('')}</select>${linkC}</div>`,'larga')
+   +campo('Processo',`<div class="rk-g-lnk"><select id="rk-g-proc" onchange="rkCampo('${t.id}','pid',this.value)">${opt('','— sem processo —',!t.pid)}${procs.map(x=>opt(x.id,rotuloProcesso(x),x.id===t.pid)).join('')}</select>${linkP}</div>`,'larga')
+   +campo('Responsável',`<select id="rk-g-resp" onchange="rkCampo('${t.id}','resp',this.value)">${opt('','— sem responsável —',!t.resp)}${RESP.map(r=>opt(r,r,r===t.resp)).join('')}${t.resp&&!RESP.includes(t.resp)?opt(t.resp,t.resp,true):''}</select>`)
+   +campo('Revisão '+(t.resp&&quem?'<small>por '+esc(quem)+'</small>':''),`<select id="rk-g-rev" ${t.resp?'':'disabled title="Defina o responsável primeiro"'} onchange="rkCampo('${t.id}','revPede',this.value)">${opt('','Não precisa',!t.revPede)}${Object.entries(REV_PEDE_LBL).map(([k,l])=>opt(k,l,t.revPede===k)).join('')}</select>`)
+   +campo('Categoria',`<select id="rk-g-tipo" onchange="rkCampo('${t.id}','tipo',this.value)">${tiposTarefa().map(x=>opt(x.key,x.lbl,x.key===t.tipo)).join('')}${tiposTarefa().some(x=>x.key===t.tipo)?'':opt(t.tipo,tp.lbl,true)}</select>`)
+   +campo('Prioridade',`<select id="rk-g-prio" onchange="rkCampo('${t.id}','prioridade',this.value)">${PRIORIDADES.map(x=>opt(x.k,x.lbl,(t.prioridade||'')===x.k)).join('')}</select>`)
+   +campo('Prazo interno '+(urgI?`<em class="u-${urgI}">${esc(diasRestantesTxt(t.prazo))}</em>`:''),`<input type="date" id="rk-g-prazo" value="${esc(t.prazo||'')}" onchange="rkCampo('${t.id}','prazo',this.value)">`,'data u-'+(urgI||'x'))
+   +campo('Prazo fatal '+(urgF?`<em class="u-${urgF}">${esc(diasRestantesTxt(t.prazoFatal))}</em>`:''),`<input type="date" id="rk-g-fatal" value="${esc(t.prazoFatal||'')}" onchange="rkCampo('${t.id}','prazoFatal',this.value)">`,'data fatal u-'+(urgF||'x'))
+   +campo('Hora',`<input type="time" id="rk-g-hora" value="${esc(t.hora||'')}" onchange="rkCampo('${t.id}','hora',this.value)">`)
+   +(done?campo('Concluída em',`<input type="date" id="rk-g-conc" value="${esc(t.concluidoEm||'')}" onchange="rkCampo('${t.id}','concluidoEm',this.value)">`):'');
+
+  const sugestaoInterno=!done&&t.prazoFatal&&!t.prazo
+    ?`<div class="rk-g-dica"><i class="ti ti-bulb"></i>Sem prazo interno. <button type="button" onclick="rkCampo('${t.id}','prazo','${internoPara(t.prazoFatal)}')">Usar ${fmtDataSem(internoPara(t.prazoFatal))}</button> (antecedência padrão do escritório)</div>`:'';
+  const avisoOrdem=t.prazo&&t.prazoFatal&&t.prazo>t.prazoFatal&&!done
+    ?`<div class="rk-g-dica vermelho"><i class="ti ti-alert-triangle"></i>O prazo interno está depois do prazo fatal.</div>`:'';
+
+  const aguardando=t.aguardando&&!done?`<div class="rk-g-sec ag"><div class="rk-g-k"><i class="ti ti-hourglass"></i>Aguardando retorno <span>desde ${esc(fmtDataHora(t.aguardando.desde))}</span></div>
+      <input type="text" id="rk-g-motivo" value="${esc(t.aguardando.motivo||'')}" placeholder="O que está pendente e de quem? Ex.: documentos do cliente, certidão do cartório…" onchange="rkCampo('${t.id}','motivo',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:'';
+
+  const adiar=!done?`<div class="rk-g-adiar"><span>Adiar prazo interno</span>
+      <button type="button" onclick="adiarTarefa('${t.id}','dia')">+1 dia</button>
+      <button type="button" onclick="adiarTarefa('${t.id}','util')">Próx. dia útil</button>
+      <button type="button" onclick="adiarTarefa('${t.id}','semana')">+1 semana</button></div>`:'';
+
+  // checklist = etapas do projeto (o mesmo campo que o painel de projetos usa)
+  const et=etapasDe(t), feitas=et.filter(x=>x.feita).length;
+  const checklist=`<div class="rk-g-sec"><div class="rk-g-k"><i class="ti ti-list-check"></i>Checklist <span>${et.length?feitas+' de '+et.length:'nenhum item'}</span>
+      ${!et.length?`<button type="button" class="rk-g-mini" onclick="projEtapasModelo('${t.id}')">usar etapas padrão de uma peça</button>`:''}</div>
+    ${et.length?`<div class="rk-g-barra"><span style="width:${Math.round(feitas*100/et.length)}%"></span></div>`:''}
+    ${et.map(e=>`<div class="rk-g-ck ${e.feita?'feita':''}"><button type="button" class="rk-g-ckb" onclick="rkChecklist('${t.id}','${e.id}')" title="${e.feita?'Desmarcar':'Marcar como feito'}"><i class="ti ti-check"></i></button>
+        <span onclick="rkChecklist('${t.id}','${e.id}')"${e.feitaEm?` title="Feito em ${esc(fmtDataHora(e.feitaEm))}"`:''}>${esc(e.nome)}</span>
+        <button type="button" class="rk-g-x" onclick="rkChecklistExcluir('${t.id}','${e.id}')" title="Excluir item"><i class="ti ti-x"></i></button></div>`).join('')}
+    <div class="rk-g-novo"><input type="text" id="rk-g-check-in" placeholder="Novo item do checklist…" onkeydown="if(event.key==='Enter'){event.preventDefault();rkChecklistNovo('${t.id}')}"><button type="button" onclick="rkChecklistNovo('${t.id}')">Incluir</button></div>
+  </div>`;
+
+  const coms=(Array.isArray(t.comentarios)?t.comentarios:[]).slice().sort((a,b)=>b.em-a.em);
+  const comentarios=`<div class="rk-g-sec"><div class="rk-g-k"><i class="ti ti-message-circle"></i>Comentários <span>${coms.length||''}</span></div>
+    <div class="rk-g-novo"><input type="text" id="rk-g-com-in" placeholder="Escreva um comentário… (Enter envia)" onkeydown="if(event.key==='Enter'){event.preventDefault();rkComentar('${t.id}')}"><button type="button" onclick="rkComentar('${t.id}')">Enviar</button></div>
+    ${coms.map(x=>{const av=corResp(x.por);return `<div class="rk-g-com"><span class="rk-av" style="background:${av[0]};color:${av[1]}">${avatarResp(x.por||'?')}</span>
+      <div><div class="rk-g-com-h"><b>${esc(x.por||'—')}</b><time title="${esc(fmtDataHora(x.em))}">${esc(tempoRelativo(x.em))}</time>
+        ${eu&&x.por===eu?`<button type="button" class="rk-g-x" onclick="rkComentarioExcluir('${t.id}','${x.id}')" title="Apagar comentário"><i class="ti ti-trash"></i></button>`:''}</div>
+      <p>${esc(x.txt)}</p></div></div>`;}).join('')}
+  </div>`;
+
+  const hist=historicoTarefa(t);
+  const historico=`<div class="rk-g-sec"><div class="rk-g-k"><i class="ti ti-history"></i>Histórico</div>
+    <div class="rk-g-hist">${hist.map(x=>`<div class="rk-g-hi"><i></i><span>${esc(x.txt)}${x.por?` <b>· ${esc(x.por)}</b>`:''}<time>${esc(x.quando)}</time></span></div>`).join('')||'<div class="rk-g-hi"><i></i><span>Sem registros.</span></div>'}</div></div>`;
+
+  const lead=t.leadId?`<button type="button" class="rk-g-b2" onclick="abrirLeadDeTarefa('${t.leadId}','${t.leadMod}')"><i class="ti ti-headset"></i>Abrir lead</button>`:'';
+
+  return `<div class="rk-g-topo">
+      <div class="rk-g-topo-l"><span class="rk-cat" style="--c:${tp.cor}">${esc(tp.lbl)}</span>${t.prazoFatal&&!done?'<span class="rk-selo-fatal">FATAL</span>':''}${ehProjeto(t)?'<span class="rk-mini"><i class="ti ti-rocket"></i>projeto</span>':''}</div>
+      <button type="button" class="rk-ico" onclick="abrirModalTarefa('${t.id}',null)" title="Abrir o formulário completo"><i class="ti ti-forms"></i></button>
+      <button type="button" class="rk-ico" onclick="fecharTarefaRotina()" title="Fechar (Esc)"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="rk-g-corpo">
+      <textarea class="rk-g-titulo" id="rk-g-titulo" rows="1" onchange="rkCampo('${t.id}','titulo',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(t.titulo)}</textarea>
+      <div class="rk-g-etapas" role="group" aria-label="Etapa">${etapas}</div>
+      ${alerta}
+      <div class="rk-g-acoes">${acao}${lead}</div>
+      ${aguardando}
+      <div class="rk-g-grade">${campos}</div>
+      ${sugestaoInterno}${avisoOrdem}
+      ${adiar}
+      <div class="rk-g-sec"><div class="rk-g-k"><i class="ti ti-align-left"></i>Descrição</div>
+        <textarea id="rk-g-desc" class="rk-g-desc" rows="4" placeholder="Detalhes, roteiro, observações…" onchange="rkCampo('${t.id}','descricao',this.value)">${esc(t.descricao||'')}</textarea></div>
+      ${checklist}
+      ${comentarios}
+      ${historico}
+    </div>`;
+}
+
+// linha do tempo: registros novos (t.hist) + carimbos que já existiam
+function historicoTarefa(t){
+  const ev=[];
+  const primeiro=Array.isArray(t.hist)&&t.hist.length?t.hist[0].em:Infinity;
+  if(t.criadoEm)ev.push({em:t.criadoEm,txt:'Criada'+(t.criadoPor==='DJEN'?' automaticamente a partir do DJEN':''),por:t.criadoPor&&t.criadoPor!=='DJEN'?t.criadoPor:''});
+  if(t.iniciadoEm&&t.iniciadoEm<primeiro)ev.push({em:t.iniciadoEm,txt:'Iniciada'});
+  if(t.adiamentos&&t.adiadaEm&&t.adiadaEm<primeiro)ev.push({em:t.adiadaEm,txt:'Adiada '+t.adiamentos+'x'+(t.prazoOriginal?' (data original '+fmtData(t.prazoOriginal)+')':''),por:t.adiadaPor||''});
+  if(t.revEnviadoEm&&t.revEnviadoEm<primeiro)ev.push({em:t.revEnviadoEm,txt:'Enviada para '+(t.revPede==='aprovar'?'aprovação':'revisão')});
+  if(t.revEm&&t.revEm<primeiro)ev.push({em:t.revEm,txt:(t.revEstado==='aprovado'?'Aprovada':'Revisada'),por:t.revPorQuem||''});
+  if(t.status==='concluido'&&t.concluidoEm){
+    const ts=new Date(t.concluidoEm+'T12:00:00').getTime();
+    if(ts<primeiro&&!(t.hist||[]).some(x=>x.txt==='Concluída'))ev.push({em:ts,txt:'Concluída em '+fmtData(t.concluidoEm),dia:true});
+  }
+  (t.hist||[]).forEach(x=>ev.push({em:x.em,txt:x.txt,por:x.por}));
+  return ev.sort((a,b)=>b.em-a.em).map(x=>({...x,quando:x.dia?fmtData(new Date(x.em).toISOString().slice(0,10)):fmtDataHora(x.em)}));
+}
+
+// ─── EDIÇÃO EM LINHA ─────────────────────────────────────
+const RK_ROTULO_CAMPO={titulo:'Título',resp:'Responsável',tipo:'Categoria',cid:'Cliente',pid:'Processo',prazo:'Prazo interno',prazoFatal:'Prazo fatal',hora:'Hora',prioridade:'Prioridade',revPede:'Revisão',concluidoEm:'Data de conclusão'};
+function rkValorLegivel(campo,v){
+  if(!v)return '—';
+  if(campo==='cid')return nomeCliente(v)||'—';
+  if(campo==='pid'){const p=processoPorId(v);return p?(p.numCNJ||p.num):'—';}
+  if(campo==='tipo')return tipoInfo(v).lbl;
+  if(campo==='prioridade')return prioInfo(v).lbl;
+  if(campo==='revPede')return REV_PEDE_LBL[v]||v;
+  if(['prazo','prazoFatal','concluidoEm'].includes(campo))return fmtData(v);
+  return String(v);
+}
+function rkDataValida(v){return !v||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&+v.slice(0,4)>=2000&&+v.slice(0,4)<=2100)}
+function rkCampo(id,campo,valor){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  valor=typeof valor==='string'?valor:'';
+  if(campo==='motivo'){
+    if(!t.aguardando)return;
+    const v=valor.trim();
+    if(v===(t.aguardando.motivo||''))return;
+    t.aguardando.motivo=v;
+    registrarHistTarefa(t,'Pendência: '+(v||'sem descrição'));
+    salvarDB();refreshUI();return;
+  }
+  if(campo==='descricao'){
+    if(valor===(t.descricao||''))return;
+    t.descricao=valor;if(!valor)delete t.descricao;
+    registrarHistTarefa(t,'Descrição alterada');
+    salvarDB();refreshUI();return;
+  }
+  if(campo==='titulo'){
+    valor=valor.replace(/\s+/g,' ').trim();
+    if(!valor){renderGavetaRotina();return;}
+  }
+  if(['prazo','prazoFatal','concluidoEm'].includes(campo)&&!rkDataValida(valor))return;
+  const antes=t[campo]||'';
+  if(antes===valor)return;
+  if(campo==='prazo'&&valor&&t.prazoFatal&&valor>t.prazoFatal&&!confirm('O prazo interno ('+fmtData(valor)+') fica DEPOIS do prazo fatal ('+fmtData(t.prazoFatal)+'). Salvar assim mesmo?')){renderGavetaRotina();return;}
+  if(campo==='prazoFatal'&&valor&&t.prazo&&t.prazo>valor&&!confirm('O prazo fatal ('+fmtData(valor)+') fica ANTES do prazo interno ('+fmtData(t.prazo)+'). Salvar assim mesmo?')){renderGavetaRotina();return;}
+  if(campo==='concluidoEm'&&t.status!=='concluido')return;
+  // empurrar o prazo interno de uma tarefa aberta para frente conta como adiamento
+  if(campo==='prazo'&&t.status!=='concluido'&&antes&&valor&&valor>antes)registrarAdiamento(t);
+  if(campo==='resp'){
+    t.resp=valor;
+    if(!valor){delete t.revPede;delete t.revEstado;delete t.revEm;delete t.revPorQuem;delete t.revEnviado;delete t.revEnviadoEm;}
+  }else if(campo==='revPede'){
+    if(!valor){delete t.revPede;delete t.revEstado;delete t.revEm;delete t.revPorQuem;delete t.revEnviado;delete t.revEnviadoEm;}
+    else t.revPede=valor;
+  }else if(campo==='pid'){
+    if(valor){t.pid=valor;const p=processoPorId(valor);if(p&&p.cid&&!t.cid)t.cid=p.cid;}
+    else delete t.pid;
+  }else if(campo==='cid'){
+    t.cid=valor||null;
+    // processo de outro cliente deixa de fazer sentido
+    if(t.pid){const p=processoPorId(t.pid);if(p&&valor&&p.cid&&p.cid!==valor)delete t.pid;}
+  }else if(campo==='prioridade'){
+    if(valor)t.prioridade=valor;else delete t.prioridade;
+  }else if(campo==='prazoFatal'){
+    if(valor)t.prazoFatal=valor;else delete t.prazoFatal;
+  }else{
+    t[campo]=valor;
+  }
+  registrarHistTarefa(t,RK_ROTULO_CAMPO[campo]+': '+rkValorLegivel(campo,antes)+' → '+rkValorLegivel(campo,valor));
+  salvarDB();refreshUI();
+}
+function rkMarcarConferida(id){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  marcarConferida(t);
+  // a publicação de origem é dada como tratada quando nada dela falta conferir
+  const pub=t.pubId&&(DB.publicacoes||[]).find(x=>x.id===t.pubId);
+  if(pub&&typeof fecharPubSeConferida==='function')fecharPubSeConferida(pub);
+  registrarHistTarefa(t,'Prazo conferido');
+  salvarDB();refreshUI();
+}
+function rkChecklistNovo(id){
+  const t=DB.tarefas.find(x=>x.id===id);
+  const inp=document.getElementById('rk-g-check-in');
+  if(!t||!inp)return;
+  const nome=inp.value.trim();if(!nome)return;
+  if(!Array.isArray(t.etapas))t.etapas=[];
+  t.etapas.push({id:uid(),nome,feita:false,feitaEm:''});
+  carimbarProjeto(t);
+  rkFocoChecklist=true;
+  salvarDB();refreshUI();
+}
+function rkChecklist(id,eid){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  const e=etapasDe(t).find(x=>x.id===eid);if(!e)return;
+  e.feita=!e.feita;e.feitaEm=e.feita?Date.now():'';
+  carimbarProjeto(t);
+  registrarHistTarefa(t,(e.feita?'Item feito: ':'Item reaberto: ')+e.nome);
+  salvarDB();refreshUI();
+}
+function rkChecklistExcluir(id,eid){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  const e=etapasDe(t).find(x=>x.id===eid);if(!e)return;
+  if(!confirm('Excluir o item "'+e.nome+'" do checklist?'))return;
+  t.etapas=etapasDe(t).filter(x=>x.id!==eid);
+  carimbarProjeto(t);
+  salvarDB();refreshUI();
+}
+function rkComentar(id){
+  const t=DB.tarefas.find(x=>x.id===id);
+  const inp=document.getElementById('rk-g-com-in');
+  if(!t||!inp)return;
+  const txt=inp.value.trim();if(!txt)return;
+  if(!Array.isArray(t.comentarios))t.comentarios=[];
+  t.comentarios.push({id:uid(),em:Date.now(),por:EU?EU.nome:'',txt});
+  rkFocoComentario=true;
+  salvarDB();refreshUI();
+}
+function rkComentarioExcluir(id,cid){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t||!Array.isArray(t.comentarios))return;
+  const c=t.comentarios.find(x=>x.id===cid);
+  if(!c||!EU||c.por!==EU.nome)return;
+  if(!confirm('Apagar este comentário?'))return;
+  t.comentarios=t.comentarios.filter(x=>x.id!==cid);
+  salvarDB();refreshUI();
+}
+
+// ─── LISTA ───────────────────────────────────────────────
+const RK_LISTA_COLS=[
+  {k:'titulo',lbl:'Tarefa'},{k:'etapa',lbl:'Etapa'},{k:'tipo',lbl:'Categoria'},{k:'resp',lbl:'Responsável'},
+  {k:'prio',lbl:'Prioridade'},{k:'prazo',lbl:'Prazo interno'},{k:'fatal',lbl:'Prazo fatal'},
+];
+function rkListaOrd(){const o=rotinaPref.listaOrd;return o&&RK_LISTA_COLS.some(c=>c.k===o.k)?o:{k:'prazo',dir:1}}
+function rkOrdenarLista(k){
+  const o=rkListaOrd();
+  rotinaPref.listaOrd={k,dir:o.k===k?-o.dir:1};
+  salvarPrefRotina();renderRotina();
+}
+function renderListaRotina(escopo,q){
+  const el=document.getElementById('rk-lista');
+  if(!el)return;
+  const lista=escopo.filter(t=>rkPassaFiltros(t,q));
+  const o=rkListaOrd(), cols=colunasRotina();
+  const ordemCol=Object.fromEntries(cols.map((c,i)=>[c.key,i]));
+  const vazio='9999-99-99';
+  const chave={
+    titulo:t=>semAcento(t.titulo),etapa:t=>ordemCol[colunaDaTarefa(t)]??99,tipo:t=>semAcento(tipoInfo(t.tipo).lbl),
+    resp:t=>semAcento(t.resp||'zzz'),prio:t=>prioInfo(t.prioridade).rank,prazo:t=>t.prazo||vazio,fatal:t=>t.prazoFatal||vazio,
+  }[o.k];
+  lista.sort((a,b)=>{const x=chave(a),y=chave(b);if(x<y)return -o.dir;if(x>y)return o.dir;return (dataChave(a)||vazio)<(dataChave(b)||vazio)?-1:1;});
+  if(!lista.length){
+    el.innerHTML=`<div class="rk-vazio"><i class="ti ti-circle-check"></i>${q||rkFiltrosAtivos().length?'Nenhuma tarefa com este filtro.':'Nenhuma tarefa aberta.'}</div>`;
+    return;
+  }
+  const lim=lista.slice(0,rkListaLimite);
+  const th=RK_LISTA_COLS.map(c=>`<button type="button" class="rk-th ${o.k===c.k?'on':''}" onclick="rkOrdenarLista('${c.k}')">${c.lbl}${o.k===c.k?`<i class="ti ti-arrow-${o.dir>0?'up':'down'}"></i>`:''}</button>`).join('');
+  const dataCel=(iso,done,fatal)=>{
+    if(!iso)return '<span class="rk-l-vazio">—</span>';
+    const u=done?'':urgDe(iso);
+    return `<span class="rk-data ${fatal?'fatal':''} u-${u||'neutro'}" title="${esc(fmtDataSem(iso))}${u?' · '+esc(diasRestantesTxt(iso)):''}">${fatal?'<i class="ti ti-flag"></i>':''}${esc(rotuloDia(iso))}</span>`;
+  };
+  el.innerHTML=`<div class="rk-tab"><div class="rk-tr rk-thead"><span></span>${th}</div>
+    ${lim.map(t=>{
+      const tp=tipoInfo(t.tipo), cli=nomeCliente(t.cid), p=processoPorId(t.pid), col=colunaInfo(colunaDaTarefa(t));
+      const done=t.status==='concluido', av=corResp(t.resp), pri=prioInfo(t.prioridade);
+      const sub=[cli,p&&(p.numCNJ||p.num),done?conclusaoInfo(t).txt.replace('✓ ','concluída '):''].filter(Boolean).join(' · ');
+      return `<div class="rk-tr rk-lin u-${urgTarefa(t)||'nenhum'} ${done?'feita':''} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
+        <button type="button" class="rk-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}" title="${done?'Reabrir':revBloqueiaConclusao(t)?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'arrow-back-up':revBloqueiaConclusao(t)?'lock':'check'}"></i></button>
+        <span class="rk-l-tit"><b>${esc(t.titulo)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>
+        <span><span class="rk-etq" style="--c:${col.cor}">${esc(col.lbl)}</span></span>
+        <span><span class="rk-cat" style="--c:${tp.cor}">${esc(tp.lbl)}</span></span>
+        <span class="rk-l-resp"><span class="rk-av ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}">${avatarResp(t.resp)}</span>${esc(t.resp||'sem responsável')}</span>
+        <span>${t.prioridade?`<span class="rk-prio p-${t.prioridade}">${pri.lbl}</span>`:'<span class="rk-l-vazio">Normal</span>'}</span>
+        <span>${dataCel(t.prazo,done)}</span>
+        <span>${dataCel(t.prazoFatal,done,true)}</span>
+      </div>`;
+    }).join('')}</div>
+    ${lista.length>rkListaLimite?`<button type="button" class="rk-col-mais" onclick="rkListaLimite+=200;renderRotina()">Mostrar mais ${Math.min(200,lista.length-rkListaLimite)} de ${lista.length-rkListaLimite}</button>`:''}
+    ${rkF.etapa!=='todas'&&rkF.etapa!=='concluido'?`<button type="button" class="rk-l-concl" onclick="rkSetFiltro('etapa','todas')"><i class="ti ti-history"></i>Incluir as concluídas na lista</button>`:''}`;
+}
+
+// ─── CALENDÁRIO ──────────────────────────────────────────
+const RK_MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function rkCalAncora(){if(!rkCalRef)rkCalRef=hojeISO();return rkCalRef}
+function rkCalMover(n){
+  const a=rkCalAncora();
+  if(n===0)rkCalRef=hojeISO();
+  else if(rkCalModo()==='semana')rkCalRef=isoAdd(a,7*n);
+  else{const [y,m]=a.split('-').map(Number);const d=new Date(y,m-1+n,1);rkCalRef=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';}
+  renderRotina();
+}
+function rkCalSetModo(m){rotinaPref.calModo=m;salvarPrefRotina();renderRotina();}
+function rkCalAbrirDia(iso){rkCalRef=iso;rotinaPref.calModo='semana';salvarPrefRotina();renderRotina();}
+function renderCalendarioRotina(escopo,q){
+  const el=document.getElementById('rk-cal');
+  if(!el)return;
+  const lista=escopo.filter(t=>rkPassaFiltros(t,q));
+  const h=hojeISO(), modo=rkCalModo(), a=rkCalAncora();
+  // dias da grade (semana começa no domingo, como no restante do sistema)
+  let ini,nDias,titulo;
+  if(modo==='semana'){
+    ini=isoAdd(a,-isoDow(a));nDias=7;
+    const fim=isoAdd(ini,6);
+    titulo=fmtDataCurta(ini)+' a '+fmtDataCurta(fim)+' de '+fim.slice(0,4);
+  }else{
+    const prim=a.slice(0,8)+'01';
+    ini=isoAdd(prim,-isoDow(prim));
+    const [y,m]=a.split('-').map(Number);
+    const ult=a.slice(0,8)+String(new Date(y,m,0).getDate()).padStart(2,'0');
+    nDias=diasEntreISO(ini,isoAdd(ult,6-isoDow(ult)))+1;
+    titulo=RK_MESES[m-1][0].toUpperCase()+RK_MESES[m-1].slice(1)+' de '+y;
+  }
+  const fimGrade=isoAdd(ini,nDias-1);
+  const porDia={};
+  const add=(d,item)=>{if(d>=ini&&d<=fimGrade)(porDia[d]=porDia[d]||[]).push(item);};
+  let semData=0;
+  lista.forEach(t=>{
+    if(!t.prazo&&!t.prazoFatal){semData++;return;}
+    if(t.prazo)add(t.prazo,{t,fatal:t.prazoFatal===t.prazo,interno:true});
+    if(t.prazoFatal&&t.prazoFatal!==t.prazo)add(t.prazoFatal,{t,fatal:true,interno:false});
+  });
+  const cmp=rkComparador('prioridade');
+  const itemHTML=(x)=>{
+    const t=x.t, tp=tipoInfo(t.tipo), done=t.status==='concluido';
+    return `<button type="button" class="rk-cal-it ${x.fatal?'fatal':''} ${done?'feita':''} ${rotSel===t.id?'sel':''}" style="--c:${tp.cor}" onclick="event.stopPropagation();abrirTarefaRotina('${t.id}')"
+      title="${esc(t.titulo)}${x.fatal?' — PRAZO FATAL':' — prazo interno'}${t.resp?' · '+esc(t.resp):''}">
+      ${x.fatal?'<i class="ti ti-flag-filled"></i>':'<span class="pt"></span>'}${t.hora&&x.interno?`<time>${esc(t.hora)}</time>`:''}<span>${esc(t.titulo)}</span></button>`;
+  };
+  let grade='';
+  const nomes=['dom','seg','ter','qua','qui','sex','sáb'];
+  grade+=`<div class="rk-cal-sem ${modo}">${nomes.map(n=>`<span>${n}</span>`).join('')}</div><div class="rk-cal-grade ${modo}">`;
+  for(let i=0;i<nDias;i++){
+    const d=isoAdd(ini,i);
+    const its=(porDia[d]||[]).sort((x,y)=>(y.fatal-x.fatal)||cmp(x.t,y.t));
+    const fora=modo==='mes'&&d.slice(0,7)!==a.slice(0,7);
+    const lim=modo==='mes'?4:999;
+    const fds=isoDow(d)===0||isoDow(d)===6;
+    grade+=`<div class="rk-cal-dia ${d===h?'hoje':''} ${d<h?'passado':''} ${fora?'fora':''} ${fds?'fds':''}" ${modo==='mes'?`onclick="rkCalAbrirDia('${d}')" title="Abrir a semana"`:''}>
+      <div class="rk-cal-n">${modo==='semana'?`<small>${nomes[isoDow(d)]}</small>`:''}<b>${+d.slice(8,10)}</b>${its.length&&modo==='semana'?`<em>${its.length}</em>`:''}</div>
+      ${its.slice(0,lim).map(itemHTML).join('')}
+      ${its.length>lim?`<span class="rk-cal-mais">+${its.length-lim} mais</span>`:''}
+    </div>`;
+  }
+  grade+='</div>';
+  el.innerHTML=`<div class="rk-cal-h">
+      <div class="rk-cal-nav"><button type="button" class="rk-ico" onclick="rkCalMover(-1)" title="Anterior"><i class="ti ti-chevron-left"></i></button>
+        <button type="button" class="rk-b0" onclick="rkCalMover(0)">Hoje</button>
+        <button type="button" class="rk-ico" onclick="rkCalMover(1)" title="Próximo"><i class="ti ti-chevron-right"></i></button>
+        <h3>${esc(titulo)}</h3></div>
+      <div class="rk-cal-leg"><span><span class="pt"></span>prazo interno</span><span class="f"><i class="ti ti-flag-filled"></i>prazo fatal</span></div>
+      <div class="rk-seg"><button type="button" class="${modo==='semana'?'on':''}" onclick="rkCalSetModo('semana')">Semana</button><button type="button" class="${modo==='mes'?'on':''}" onclick="rkCalSetModo('mes')">Mês</button></div>
+    </div>${grade}
+    ${semData?`<button type="button" class="rk-l-concl" onclick="rkF={...RK_FILTRO_VAZIO,semPrazo:true};mudarAbaRotina('lista')"><i class="ti ti-calendar-off"></i>${semData} tarefa${semData>1?'s':''} sem prazo não aparece${semData>1?'m':''} no calendário — ver na lista</button>`:''}`;
+}
+
+// ─── CONFIGURAÇÃO DAS COLUNAS ────────────────────────────
+let rkCfgCols=null;
+function abrirConfigColunas(){
+  rkCfgCols=colunasRotina().map(c=>({key:c.key,lbl:c.lbl,cor:c.cor,base:c.base,sis:c.sis}));
+  renderConfigColunas();
+  abrirOverlay('overlay-rk-colunas');
+}
+function renderConfigColunas(){
+  const el=document.getElementById('rk-cfg-lista');
+  if(!el||!rkCfgCols)return;
+  const n=k=>DB.tarefas.filter(t=>t.tipo!=='followup'&&colunaDaTarefa(t)===k).length;
+  el.innerHTML=rkCfgCols.map((c,i)=>{
+    const fixa=c.key==='concluido';
+    return `<div class="rk-cfg-row">
+      <input type="color" value="${esc(c.cor)}" onchange="rkCfgCols[${i}].cor=this.value" title="Cor">
+      <input type="text" value="${esc(c.lbl)}" onchange="rkCfgCols[${i}].lbl=this.value.trim()||rkCfgCols[${i}].lbl" maxlength="40">
+      <span class="rk-cfg-tipo">${c.sis?'do sistema':c.base==='andamento'?'conta como “em andamento”':'conta como “a fazer”'} · ${n(c.key)} tarefa${n(c.key)===1?'':'s'}</span>
+      <button type="button" class="btn-ico" ${i===0||fixa?'disabled':''} onclick="rkCfgMover(${i},-1)" title="Subir"><i class="ti ti-arrow-left"></i></button>
+      <button type="button" class="btn-ico" ${fixa||i>=rkCfgCols.length-2?'disabled':''} onclick="rkCfgMover(${i},1)" title="Descer"><i class="ti ti-arrow-right"></i></button>
+      <button type="button" class="btn-ico" ${c.sis?'disabled title="Coluna do sistema: pode ser renomeada, não excluída"':`onclick="rkCfgExcluir(${i})" title="Excluir coluna"`}><i class="ti ti-trash"></i></button>
+    </div>`;
+  }).join('');
+}
+function rkCfgMover(i,d){
+  const j=i+d;
+  if(j<0||j>=rkCfgCols.length-1)return;   // concluídas fica por último
+  [rkCfgCols[i],rkCfgCols[j]]=[rkCfgCols[j],rkCfgCols[i]];
+  renderConfigColunas();
+}
+function rkCfgExcluir(i){
+  const c=rkCfgCols[i];if(!c||c.sis)return;
+  const n=DB.tarefas.filter(t=>t.coluna===c.key&&t.status!=='concluido').length;
+  if(!confirm('Excluir a coluna "'+c.lbl+'"?'+(n?'\n\n'+n+' tarefa(s) nela voltam para "'+(c.base==='andamento'?'Em andamento':'A fazer')+'". Nenhuma tarefa é apagada.':'')))return;
+  rkCfgCols.splice(i,1);
+  renderConfigColunas();
+}
+function rkCfgNova(){
+  const nome=document.getElementById('rk-cfg-nome').value.trim();
+  const base=document.getElementById('rk-cfg-base').value==='andamento'?'andamento':'pendente';
+  if(!nome){document.getElementById('rk-cfg-nome').focus();return;}
+  let key='c-'+slugify(nome),i=2;
+  while(rkCfgCols.some(x=>x.key===key)||RK_COLUNAS_SISTEMA.some(x=>x.key===key)){key='c-'+slugify(nome)+'-'+i;i++;}
+  // entra antes de "Concluídas"
+  rkCfgCols.splice(rkCfgCols.length-1,0,{key,lbl:nome,cor:document.getElementById('rk-cfg-cor').value,base,sis:false});
+  document.getElementById('rk-cfg-nome').value='';
+  renderConfigColunas();
+}
+function rkCfgSalvar(){
+  const chaves=new Set(rkCfgCols.map(c=>c.key));
+  // tarefas de colunas excluídas voltam para a coluna-base (o status já é o certo)
+  DB.tarefas.forEach(t=>{if(t.coluna&&!chaves.has(t.coluna)){registrarHistTarefa(t,'Coluna excluída: voltou para '+(t.status==='andamento'?'Em andamento':'A fazer'));delete t.coluna;}});
+  DB.rotinaColunas=rkCfgCols.map(c=>({key:c.key,lbl:c.lbl,cor:c.cor,...(c.sis?{}:{base:c.base})}));
+  salvarDB();fecharOverlay('overlay-rk-colunas');refreshUI();
+  mostrarToast('Colunas do quadro atualizadas');
+}
+function rkCfgPadrao(){
+  if(!confirm('Voltar às cinco colunas originais? As colunas criadas pelo escritório serão removidas e as tarefas delas voltam para a coluna-base.'))return;
+  rkCfgCols=RK_COLUNAS_SISTEMA.map(c=>({...c,sis:true}));
+  renderConfigColunas();
+}
+
+// ─── TECLADO ─────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(typeof telaAtiva!=='function'||!DB||telaAtiva()!=='rotina')return;
+  if(document.querySelector('.overlay.open'))return;
+  const tag=(e.target&&e.target.tagName)||'';
+  const digitando=/INPUT|TEXTAREA|SELECT/.test(tag)||(e.target&&e.target.isContentEditable);
+  if(e.key==='Escape'&&rotSel&&!digitando){e.preventDefault();fecharTarefaRotina();return;}
+  if(digitando||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='/'){const b=document.getElementById('rot-busca');if(b){e.preventDefault();b.focus();b.select();}}
+});
 
 // ─── AVISO RÁPIDO (toast) ─────────────────────────────────
 let __toastFn=null,__toastTimer=null;

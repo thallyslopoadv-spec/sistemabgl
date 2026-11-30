@@ -442,7 +442,9 @@ function mtStatus(s,naoPreencher){
   mtCtx.status=s;
   document.getElementById('mt-st-p').classList.toggle('on',s==='pendente');
   document.getElementById('mt-st-a').classList.toggle('on',s==='andamento');
+  document.getElementById('mt-st-w').classList.toggle('on',s==='aguardando');
   document.getElementById('mt-st-c').classList.toggle('on',s==='concluido');
+  document.getElementById('mt-ag-wrap').style.display=s==='aguardando'?'block':'none';
   // a data de conclusão só faz sentido (e só aparece) quando a tarefa está concluída
   const wrap=document.getElementById('mt-conc-wrap');
   const campo=document.getElementById('mt-conc');
@@ -498,10 +500,18 @@ function aplicarProjetoTarefa(t,marcado,tocado){
 // responsável em "pills": guarda o valor num input oculto e reflete nos botões.
 // Ao trocar o responsável, o texto do bloco de revisão aponta para o outro sócio.
 function mtSetResp(r){
-  if(!RESP.includes(r))r='Cecília';
+  if(r!==''&&!RESP.includes(r))r='Cecília';
   document.getElementById('mt-resp').value=r;
   document.querySelectorAll('#mt-resp-pills button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));
+  // sem responsável não há "outro sócio" para revisar
+  if(!r)mtSetRev('');
+  document.querySelectorAll('#mt-rev-pills button').forEach(b=>b.disabled=!r&&b.dataset.v!=='');
   mtAtualizarRevHint();
+}
+function mtSetPrio(p){
+  if(!PRIORIDADES.some(x=>x.k===p))p='';
+  document.getElementById('mt-prio').value=p;
+  document.querySelectorAll('#mt-prio-pills button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
 }
 function mtSetRev(v){
   if(!['','revisar','aprovar','ambos'].includes(v))v='';
@@ -510,7 +520,12 @@ function mtSetRev(v){
   mtAtualizarRevHint();
 }
 function mtAtualizarRevHint(){
-  const resp=document.getElementById('mt-resp').value||'Cecília';
+  if(!document.getElementById('mt-resp').value){
+    const porEl=document.getElementById('mt-rev-por');if(porEl)porEl.textContent='';
+    const hint=document.getElementById('mt-rev-hint');if(hint)hint.textContent='Defina o responsável para poder pedir revisão ou aprovação.';
+    mtAtualizarEstadoRev();return;
+  }
+  const resp=document.getElementById('mt-resp').value;
   const outro=outroSocio(resp)||'o outro sócio';
   const porEl=document.getElementById('mt-rev-por');
   if(porEl)porEl.textContent='(cabe a '+outro+')';
@@ -573,16 +588,17 @@ function abrirModalTarefa(id,respOuCid){
     const t=tAtual;
     document.getElementById('mt-titulo').textContent='Editar tarefa';
     document.getElementById('mt-titulo-in').value=t.titulo;
-    mtSetResp(RESP.includes(t.resp)?t.resp:'Cecília');
+    mtSetResp(RESP.includes(t.resp)?t.resp:t.resp?'Cecília':'');
     mtSetRev(t.revPede||'');
+    mtSetPrio(t.prioridade||'');
+    document.getElementById('mt-ag').value=t.aguardando?(t.aguardando.motivo||''):'';
     document.getElementById('mt-tipo').value=t.tipo;
     selCli.value=t.cid||'';
     document.getElementById('mt-prazo').value=t.prazo||'';
     document.getElementById('mt-hora').value=t.hora||'';
     document.getElementById('mt-conc').value=t.concluidoEm||'';
-    mtStatus(t.status,true);
+    mtStatus(t.status!=='concluido'&&t.aguardando?'aguardando':t.status,true);
     document.getElementById('mt-del').style.display='inline-flex';
-    document.getElementById('mt-desc-wrap').style.display=t.descricao?'block':'none';
     document.getElementById('mt-desc').value=t.descricao||'';
     document.getElementById('mt-proj').checked=projetoMarcado(t);
     document.getElementById('mt-status').value=t.statusExec||'';
@@ -596,6 +612,8 @@ function abrirModalTarefa(id,respOuCid){
     // respOuCid: se for um responsável conhecido, pré-seleciona; se for id de cliente, vincula
     mtSetResp(RESP.includes(respOuCid)?respOuCid:(EU&&RESP.includes(EU.nome)?EU.nome:'Cecília'));
     mtSetRev('');
+    mtSetPrio('');
+    document.getElementById('mt-ag').value='';
     document.getElementById('mt-tipo').value='peticao';
     selCli.value=(respOuCid&&!RESP.includes(respOuCid))?respOuCid:'';
     document.getElementById('mt-prazo').value='';
@@ -603,7 +621,6 @@ function abrirModalTarefa(id,respOuCid){
     document.getElementById('mt-conc').value='';
     mtStatus('pendente');
     document.getElementById('mt-del').style.display='none';
-    document.getElementById('mt-desc-wrap').style.display='none';
     document.getElementById('mt-desc').value='';
     document.getElementById('mt-proj').checked=false;
     document.getElementById('mt-status').value='';
@@ -619,6 +636,8 @@ function salvarTarefa(){
   if(!titulo){alert('Descreva a tarefa.');return;}
   const dados={
     titulo,
+    descricao:document.getElementById('mt-desc').value.trim(),
+    prioridade:document.getElementById('mt-prio').value,
     resp:document.getElementById('mt-resp').value,
     revPede:document.getElementById('mt-rev').value,
     tipo:document.getElementById('mt-tipo').value,
@@ -628,11 +647,16 @@ function salvarTarefa(){
     pid:document.getElementById('mt-proc').value||null,
     prazoFatal:document.getElementById('mt-fatal').value,
   };
-  if(dados.prazoFatal&&!dados.prazo)dados.prazo=internoPara(dados.prazoFatal);
-  if(dados.prazoFatal&&dados.prazo>dados.prazoFatal&&!confirm('A data de entrega ('+fmtData(dados.prazo)+') ficou DEPOIS do prazo fatal ('+fmtData(dados.prazoFatal)+'). Salvar assim mesmo?'))return;
+  // prazo interno e prazo fatal são independentes: nada é preenchido sozinho
+  if(!dados.resp)dados.revPede='';
+  if(dados.prazoFatal&&dados.prazo&&dados.prazo>dados.prazoFatal&&!confirm('A data de entrega ('+fmtData(dados.prazo)+') ficou DEPOIS do prazo fatal ('+fmtData(dados.prazoFatal)+'). Salvar assim mesmo?'))return;
   if(dados.pid&&!dados.cid){const p=processoPorId(dados.pid);if(p&&p.cid)dados.cid=p.cid;}
   // só conclui se a revisão/aprovação pedida já estiver cumprida pelo outro sócio
-  let statusFinal=mtCtx.status;
+  // "aguardando retorno" não é um status próprio: a tarefa segue aberta
+  // (com o status que já tinha) e ganha a marca t.aguardando
+  const aguardando=mtCtx.status==='aguardando';
+  const anterior=mtCtx.id?DB.tarefas.find(x=>x.id===mtCtx.id):null;
+  let statusFinal=aguardando?(anterior&&anterior.status!=='concluido'?anterior.status:'pendente'):mtCtx.status;
   if(statusFinal==='concluido'){
     const atual=mtCtx.id?(DB.tarefas.find(x=>x.id===mtCtx.id)||{}):{};
     const checar={resp:dados.resp,revPede:dados.revPede,revEstado:atual.revEstado,revEnviado:atual.revEnviado};
@@ -641,19 +665,41 @@ function salvarTarefa(){
   // concluída: vale a data informada no modal; em qualquer outro status a data sai
   const concluidoEm=statusFinal==='concluido'?document.getElementById('mt-conc').value:'';
   let t;
+  const motivo=document.getElementById('mt-ag').value.trim();
   if(mtCtx.id){
     t=DB.tarefas.find(x=>x.id===mtCtx.id);
+    const antes={...t};
     // empurrar a data para frente numa tarefa em aberto conta como adiamento
     if(t.status!=='concluido'&&statusFinal!=='concluido'&&t.prazo&&dados.prazo&&dados.prazo>t.prazo)registrarAdiamento(t);
     Object.assign(t,dados);
     if(!t.prazoFatal)delete t.prazoFatal;
     if(!t.pid)delete t.pid;
+    if(!t.descricao)delete t.descricao;
+    if(!t.prioridade)delete t.prioridade;
     // sem pedido de revisão: limpa qualquer estado de revisão anterior
-    if(!t.revPede){delete t.revPede;delete t.revEstado;delete t.revEm;delete t.revPorQuem;}
+    if(!t.revPede){delete t.revPede;delete t.revEstado;delete t.revEm;delete t.revPorQuem;delete t.revEnviado;delete t.revEnviadoEm;}
     if(t.conferir&&document.getElementById('mt-conferido').checked)marcarConferida(t);
     aplicarStatusTarefa(t,statusFinal,concluidoEm);
+    if(aguardando){
+      if(!t.aguardando)registrarHistTarefa(t,'Aguardando retorno'+(motivo?': '+motivo:''));
+      t.aguardando={desde:(t.aguardando&&t.aguardando.desde)||Date.now(),por:(t.aguardando&&t.aguardando.por)||(EU?EU.nome:''),motivo};
+      // aguardando retorno sai da mesa do revisor: a peça volta ao responsável
+      if(t.revEnviado&&revProximaAcao(t))t.revEnviado=false;
+    }else if(t.aguardando){delete t.aguardando;registrarHistTarefa(t,'Retorno recebido');}
+    registrarEdicaoTarefa(antes,t);
   }
-  else{t={id:uid(),...dados,status:statusFinal,concluidoEm};if(!t.revPede)delete t.revPede;DB.tarefas.push(t);}
+  else{
+    t={id:uid(),...dados,status:statusFinal,concluidoEm,criadoEm:Date.now(),criadoPor:EU?EU.nome:''};
+    if(!t.revPede)delete t.revPede;
+    if(!t.prazoFatal)delete t.prazoFatal;
+    if(!t.pid)delete t.pid;
+    if(!t.descricao)delete t.descricao;
+    if(!t.prioridade)delete t.prioridade;
+    if(statusFinal==='andamento')t.iniciadoEm=Date.now();
+    if(aguardando)t.aguardando={desde:Date.now(),por:EU?EU.nome:'',motivo};
+    registrarHistTarefa(t,'Criada');
+    DB.tarefas.push(t);
+  }
   // acompanhamento de projeto + etapa atual (o carimbo de data/hora é automático)
   const marcado=document.getElementById('mt-proj').checked;
   aplicarProjetoTarefa(t,marcado,mtCtx.projTocado);
@@ -667,22 +713,35 @@ function mtProcessoMudou(){
   const cli=document.getElementById('mt-cli');
   if(p.cid&&!cli.value)cli.value=p.cid;
 }
+// prazo interno (data de entrega combinada no escritório) e prazo fatal
+// (limite processual) são campos independentes. Quando só o fatal está
+// preenchido, o sistema SUGERE um interno — não preenche sozinho.
 function mtAtualizarHintFatal(){
   const el=document.getElementById('mt-fatal-hint');
   if(!el)return;
   const f=document.getElementById('mt-fatal').value;
-  // prazo fatal só aparece em prazo processual ou tarefa ligada a processo
-  const tipo=document.getElementById('mt-tipo').value;
-  const mostra=!!f||tipo==='prazo'||(!!document.getElementById('mt-proc').value&&tipo!=='audiencia');
-  document.getElementById('mt-fatal-wrap').style.display=mostra?'':'none';
-  document.getElementById('mt-prazo-lbl').textContent=f?'Entregar até (prazo interno)':'Prazo (data de entrega)';
+  const pr=document.getElementById('mt-prazo').value;
   el.className='mt-conc-hint';
-  if(!f){el.textContent='Deixe em branco se não for prazo de processo. Quando preenchido, o prazo de entrega acima funciona como prazo interno, antes do fatal.';return;}
-  const pr=document.getElementById('mt-prazo');
-  if(!pr.value){pr.value=internoPara(f);}
-  const folga=contarDiasUteis(pr.value,f);
-  if(pr.value>f){el.classList.add('atraso');el.textContent='A data de entrega está depois do prazo fatal.';}
-  else el.textContent='Vence '+fmtDataSem(f)+' · entrega interna '+fmtDataSem(pr.value)+(folga?' ('+folga+(folga>1?' dias úteis':' dia útil')+' de folga)':' (sem folga)')+'.';
+  if(!f){el.textContent='Data-limite do processo. Deixe em branco se a tarefa não tiver prazo processual.';return;}
+  if(!pr){
+    const sug=internoPara(f);
+    el.innerHTML='Vence '+esc(fmtDataSem(f))+'. Sem prazo interno definido — <a href="#" onclick="event.preventDefault();document.getElementById(\'mt-prazo\').value=\''+sug+'\';mtAtualizarHintFatal();mtAtualizarHintConclusao()">usar '+esc(fmtDataSem(sug))+'</a> (antecedência padrão do escritório).';
+    return;
+  }
+  const folga=contarDiasUteis(pr,f);
+  if(pr>f){el.classList.add('atraso');el.textContent='O prazo interno está depois do prazo fatal.';}
+  else el.textContent='Vence '+fmtDataSem(f)+' · prazo interno '+fmtDataSem(pr)+(folga?' ('+folga+(folga>1?' dias úteis':' dia útil')+' de folga)':' (sem folga)')+'.';
+}
+// histórico: registra o que mudou ao salvar pelo formulário completo
+function registrarEdicaoTarefa(a,t){
+  const rot={titulo:'Título',resp:'Responsável',tipo:'Categoria',cid:'Cliente',pid:'Processo',prazo:'Prazo interno',prazoFatal:'Prazo fatal',prioridade:'Prioridade',revPede:'Revisão'};
+  const leg=(k,v)=>!v?'—':k==='cid'?(nomeCliente(v)||'—'):k==='pid'?((processoPorId(v)||{}).numCNJ||(processoPorId(v)||{}).num||'—')
+    :k==='tipo'?tipoInfo(v).lbl:k==='prioridade'?prioInfo(v).lbl:k==='revPede'?(REV_PEDE_LBL[v]||v):(k==='prazo'||k==='prazoFatal')?fmtData(v):String(v);
+  Object.keys(rot).forEach(k=>{
+    const x=a[k]||'',y=t[k]||'';
+    if(x!==y)registrarHistTarefa(t,rot[k]+': '+leg(k,x)+' → '+leg(k,y));
+  });
+  if((a.descricao||'')!==(t.descricao||''))registrarHistTarefa(t,'Descrição alterada');
 }
 function excluirTarefa(){
   const t=DB.tarefas.find(x=>x.id===mtCtx.id);if(!t)return;
