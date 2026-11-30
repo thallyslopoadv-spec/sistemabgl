@@ -30,7 +30,10 @@
 // ═══════════════════════════════════════════════════════════
 
 const LS_ROTINA_PREF='bgl_rotina_pref';
-let rotinaPref=(()=>{try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF)||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}})();
+// Preferências da tela (escopo, visualização, ordem, painéis, colunas
+// recolhidas) guardadas POR USUÁRIO neste navegador: o que Thallys muda
+// não altera a tela de abertura de Cecília, e vice-versa.
+let rotinaPref={}, __rkPrefUsuario=null;
 let rotinaBusca='', rotSel=null;
 // filtros: valem só enquanto a página está aberta, de propósito — um filtro
 // esquecido de ontem não pode esconder tarefa hoje
@@ -40,9 +43,43 @@ let rkCalRef='', rkFatalDias=30, rkListaLimite=200, rkColLimite={}, rkAddCol=nul
 const RK_CONCL_DIAS=14;     // concluídas recentes que ficam visíveis no quadro
 const RK_COL_LIMITE=80;     // cartões desenhados por coluna antes do "mostrar mais"
 
-function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF,JSON.stringify(rotinaPref))}catch(e){}}
-const RK_ABAS=['quadro','mesa','lista','calendario','projetos','desempenho','recados'];
+function rkChaveUsuario(){return EU&&EU.user?String(EU.user).toLowerCase():'anonimo'}
+function rkCarregarPref(){
+  const u=rkChaveUsuario();
+  if(u===__rkPrefUsuario)return;
+  __rkPrefUsuario=u;
+  try{const v=JSON.parse(localStorage.getItem(LS_ROTINA_PREF+':'+u)||'{}');rotinaPref=v&&typeof v==='object'?v:{};}catch(e){rotinaPref={};}
+  // outro usuário entrou nesta mesma janela: nada do anterior permanece
+  rkF={...RK_FILTRO_VAZIO};rotinaBusca='';rotSel=null;rkAddCol=null;rkFatalDias=30;
+  const b=document.getElementById('rot-busca');if(b)b.value='';
+}
+function salvarPrefRotina(){try{localStorage.setItem(LS_ROTINA_PREF+':'+rkChaveUsuario(),JSON.stringify(rotinaPref))}catch(e){}}
+// visualização (modo de exibição) e escopo (de quem são as tarefas) são
+// escolhas independentes: Minha mesa/Todas vale para quadro, lista e calendário
+const RK_ABAS=['quadro','lista','calendario','projetos','desempenho','recados'];
 function rkAba(){return RK_ABAS.includes(rotinaPref.aba)?rotinaPref.aba:'quadro'}
+function rkEhSocio(){return !!(EU&&RESP.includes(EU.nome))}
+// padrão: cada sócio abre na própria mesa; quem não é sócio, em todas
+function rkEscopoAtual(){
+  const e=rotinaPref.escopo;
+  if(e==='todas')return 'todas';
+  if(e==='mesa')return rkEhSocio()?'mesa':'todas';
+  return rkEhSocio()?'mesa':'todas';
+}
+function rkMudarEscopo(e){
+  rotinaPref.escopo=e==='todas'?'todas':'mesa';salvarPrefRotina();
+  rkColLimite={};rkAnimar='filtro';
+  if(!['quadro','lista','calendario'].includes(rkAba()))rotinaPref.aba='quadro';
+  renderRotina();
+}
+// papel do usuário na tarefa: executa (responsável) ou revisa (revisor com
+// revisão/aprovação ainda pendente, enviada ou não)
+function rkPapel(t,eu){
+  if(!eu)return '';
+  if(t.resp===eu||(t.resp===RESP_DUPLA&&RESP.includes(eu)))return 'executa';
+  if(t.revPede&&t.resp&&revisorDa(t)===eu&&revProximaAcao(t))return 'revisa';
+  return '';
+}
 function rkOrdem(){return ['prazo','fatal','prioridade','recentes','titulo'].includes(rotinaPref.ordem)?rotinaPref.ordem:'prazo'}
 // painel de prazos fatais: retrátil e fechado por padrão (o quadro usa a largura toda)
 function rkLateral(){return rotinaPref.fatais===true}
@@ -54,19 +91,22 @@ function rkCalModo(){const m=rotinaPref.calModo;return m==='semana'||m==='mes'?m
 // equivale a "a fazer" ou "em andamento" para o resto do sistema).
 // A configuração fica em DB.rotinaColunas, compartilhada entre os sócios.
 const RK_COLUNAS_SISTEMA=[
-  {key:'afazer',lbl:'A fazer',cor:'#7d8594',base:'pendente',dica:'Entrada: o que ainda não começou'},
-  {key:'andamento',lbl:'Em andamento',cor:'#2f5d94',base:'andamento',dica:'Em execução'},
-  {key:'revisao',lbl:'Em revisão',cor:'#6b4f9e',base:'revisao',dica:'Enviada ao outro sócio para revisar ou aprovar'},
-  {key:'aguardando',lbl:'Aguardando retorno',cor:'#a9741b',base:'aguardando',dica:'Pendências externas: cliente, cartório, tribunal, terceiros'},
-  {key:'concluido',lbl:'Concluídas',cor:'#2f7d3f',base:'concluido',dica:'Concluídas nos últimos '+RK_CONCL_DIAS+' dias'},
+  {key:'afazer',lbl:'A fazer',cor:'#5b6b82',base:'pendente',dica:'Entrada: o que ainda não começou'},
+  {key:'andamento',lbl:'Em andamento',cor:'#2f6bd0',base:'andamento',dica:'Em execução'},
+  {key:'revisao',lbl:'Em revisão',cor:'#7650c4',base:'revisao',dica:'Enviada ao outro sócio para revisar ou aprovar'},
+  {key:'aguardando',lbl:'Aguardando retorno',cor:'#bd7a12',base:'aguardando',dica:'Pendências externas: cliente, cartório, tribunal, terceiros'},
+  {key:'concluido',lbl:'Concluídas',cor:'#2e8a4a',base:'concluido',dica:'Concluídas nos últimos '+RK_CONCL_DIAS+' dias'},
 ];
+// cores-padrão da versão anterior: se a configuração salva ainda as usa,
+// vale a nova identidade (cor escolhida à mão continua valendo)
+const RK_CORES_ANTIGAS=['#7d8594','#2f5d94','#6b4f9e','#a9741b','#2f7d3f'];
 function colunasRotina(){
   const salvas=Array.isArray(DB.rotinaColunas)?DB.rotinaColunas:[];
   const out=[];
   salvas.forEach(c=>{
     if(!c||!c.key||out.some(x=>x.key===c.key))return;
     const sis=RK_COLUNAS_SISTEMA.find(x=>x.key===c.key);
-    if(sis)out.push({...sis,lbl:c.lbl||sis.lbl,cor:c.cor||sis.cor,sis:true});
+    if(sis)out.push({...sis,lbl:c.lbl||sis.lbl,cor:c.cor&&!RK_CORES_ANTIGAS.includes(String(c.cor).toLowerCase())?c.cor:sis.cor,sis:true});
     else if(c.base==='pendente'||c.base==='andamento')out.push({key:c.key,lbl:c.lbl||'Coluna',cor:c.cor||'#8a93a6',base:c.base,sis:false});
   });
   RK_COLUNAS_SISTEMA.forEach(s=>{if(!out.some(x=>x.key===s.key))out.push({...s,sis:true})});
@@ -138,10 +178,10 @@ function tarefaCasaBusca(t,q){
   return [t.titulo,t.descricao,nomeCliente(t.cid),t.resp,tipoInfo(t.tipo).lbl,p&&p.num,p&&p.numCNJ,p&&p.ativo,p&&p.passivo,
     t.aguardando&&t.aguardando.motivo].some(x=>semAcento(x).includes(q));
 }
-// escopo da aba: o quadro mostra tudo; "minha mesa", só o do usuário logado
+// escopo: "Minha mesa" (o que o usuário executa ou revisa) ou "Todas"
 function rkEscopo(){
-  const eu=EU&&EU.nome;
-  return DB.tarefas.filter(t=>t.tipo!=='followup'&&(rkAba()!=='mesa'||(eu&&tarefaDaPessoa(t,eu))));
+  const eu=EU&&EU.nome, mesa=rkEscopoAtual()==='mesa';
+  return DB.tarefas.filter(t=>t.tipo!=='followup'&&(!mesa||rkPapel(t,eu)));
 }
 const RK_PERIODOS=[
   {k:'hoje',lbl:'Vence hoje',dias:0},
@@ -205,7 +245,7 @@ function rkSetFiltro(k,v){
   if(typeof RK_FILTRO_VAZIO[k]==='boolean')rkF[k]=v===undefined?!rkF[k]:!!v;
   else rkF[k]=v||'';
   if(k==='cli'&&v&&rkF.proc){const p=processoPorId(rkF.proc);if(p&&p.cid!==v)rkF.proc='';}
-  rkColLimite={};rkListaLimite=200;
+  rkColLimite={};rkListaLimite=200;rkAnimar='filtro';
   renderRotina();
 }
 function rkLimparFiltro(k){rkF[k]=RK_FILTRO_VAZIO[k];renderRotina();}
@@ -221,7 +261,8 @@ function rkAtalho(k){
     else if(k==='fatais'){novo.fatais=true;novo.periodo='7';}
   }
   rkF=novo;
-  if(!['quadro','mesa','lista','calendario'].includes(rkAba()))mudarAbaRotina('quadro');
+  rkAnimar='filtro';
+  if(!['quadro','lista','calendario'].includes(rkAba()))mudarAbaRotina('quadro');
   else renderRotina();
 }
 function rkAtalhoAtivo(k){
@@ -247,15 +288,17 @@ function rkComparador(modo){
 
 // ─── NAVEGAÇÃO ENTRE ABAS ─────────────────────────────────
 function mudarAbaRotina(a){
+  // compatibilidade: "mesa" deixou de ser visualização e virou escopo
+  if(a==='mesa'){rotinaPref.escopo='mesa';a='quadro';}
   if(!RK_ABAS.includes(a))a='quadro';
   // o recorte "só concluídas" é da lista; no quadro ele esconderia as abertas
-  if((a==='quadro'||a==='mesa')&&(rkF.etapa==='concluido'||rkF.etapa==='todas'))rkF.etapa='';
+  if(a==='quadro'&&(rkF.etapa==='concluido'||rkF.etapa==='todas'))rkF.etapa='';
   rotinaPref.aba=a;salvarPrefRotina();
   if(a==='projetos'){
     blocosRecolhidos['projetos:painel']=false;
     try{localStorage.setItem(LS_RECOLHIDAS,JSON.stringify(blocosRecolhidos))}catch(e){}
   }
-  rkColLimite={};
+  rkColLimite={};rkFecharMenu();
   renderRotina();
 }
 // compatibilidade com quem chamava as "visões" da versão anterior
@@ -271,7 +314,8 @@ function mudarVisaoRotina(k){
 }
 function filtroHorizonte(h){mudarVisaoRotina(h)}
 function irParaDesempenho(){mudarAbaRotina('desempenho')}
-function buscaRotina(v){rotinaBusca=v;rkColLimite={};renderRotina();}
+let __rkBuscaT=null;
+function buscaRotina(v){rotinaBusca=v;rkColLimite={};clearTimeout(__rkBuscaT);__rkBuscaT=setTimeout(renderRotina,90);}
 function rkOrdenar(v){rotinaPref.ordem=v;salvarPrefRotina();renderRotina();}
 function rkAlternarLateral(){rotinaPref.fatais=!rkLateral();salvarPrefRotina();renderRotina();}
 function abrirConcluidasRotina(){rkF={...RK_FILTRO_VAZIO,etapa:'concluido'};mudarAbaRotina('lista');}
@@ -284,34 +328,39 @@ function abrirLeadDeTarefa(leadId,leadMod){
 }
 
 // ─── RENDER PRINCIPAL ─────────────────────────────────────
-// Tela em três faixas finas antes do quadro: (1) título, visualizações,
-// busca e nova tarefa; (2) indicadores-atalho à esquerda e, à direita,
-// responsável, filtros (popover), ordenação e o botão do painel de prazos
-// fatais; (3) só quando há recorte ativo, as etiquetas removíveis.
-// O resto da altura é do quadro.
-let rkPopFiltros=false, rkPopMais=false;
+// Acima do quadro, só duas faixas finas: (1) título, escopo (Minha mesa /
+// Todas as tarefas), visualização (Quadro, Lista, Calendário), busca e nova
+// tarefa; (2) indicadores-atalho e, à direita, Filtros, ordenação e o painel
+// de prazos fatais. Etiquetas de filtro só aparecem quando há recorte.
+let rkPopFiltros=false, rkAnimar='', rkFlip=null, rkPulso='';
 function renderRotina(){
   const view=document.getElementById('view-rotina');
   if(!view||!DB)return;
+  rkCarregarPref();
   const aba=rkAba();
   const escopo=rkEscopo();
   const q=semAcento(rotinaBusca.trim());
-  const ehTarefas=['quadro','mesa','lista','calendario'].includes(aba);
+  const ehTarefas=['quadro','lista','calendario'].includes(aba);
+  view.dataset.escopo=rkEscopoAtual();
 
-  renderAbasRotina(aba);
+  renderCabecalhoRotina(aba);
   renderBarraRotina(escopo,q,ehTarefas);
 
   const areas={quadro:'rk-area-quadro',lista:'rk-area-lista',calendario:'rk-area-cal'};
-  const atual=aba==='mesa'?'quadro':aba;
-  Object.entries(areas).forEach(([k,id])=>{const el=document.getElementById(id);if(el)el.style.display=k===atual?'':'none';});
+  Object.entries(areas).forEach(([k,id])=>{const el=document.getElementById(id);if(el)el.style.display=k===aba?'':'none';});
   const pan=document.getElementById('rotina-painel');
   if(pan){
     pan.classList.toggle('on',!ehTarefas);
     ['desempenho','projetos','recados'].forEach(k=>{const el=document.getElementById('painel-'+k);if(el)el.classList.toggle('on',k===aba);});
   }
-  if(atual==='quadro')renderQuadroRotina(escopo,q);
-  else if(atual==='lista')renderListaRotina(escopo,q);
-  else if(atual==='calendario')renderCalendarioRotina(escopo,q);
+  if(aba==='quadro')renderQuadroRotina(escopo,q);
+  else if(aba==='lista')renderListaRotina(escopo,q);
+  else if(aba==='calendario')renderCalendarioRotina(escopo,q);
+  if(rkAnimar==='filtro'&&aba!=='quadro'){
+    const a=document.getElementById(areas[aba]);
+    if(a){a.classList.remove('rk-entra');void a.offsetWidth;a.classList.add('rk-entra');}
+  }
+  rkAnimar='';
 
   renderGavetaRotina();
   renderChatGeral();
@@ -319,32 +368,77 @@ function renderRotina(){
   renderDesempenhoRotina();
 }
 
-const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message'}};
-function renderAbasRotina(aba){
+const RK_PAINEIS={projetos:{lbl:'Projetos em andamento',ico:'rocket'},desempenho:{lbl:'Cumprimento de prazos',ico:'trending-up'},recados:{lbl:'Recados do escritório',ico:'message-2'}};
+function renderCabecalhoRotina(aba){
+  const esc_=document.getElementById('rk-escopo');
   const el=document.getElementById('rk-abas');
-  if(!el)return;
   const eu=EU&&EU.nome;
-  const nMesa=eu?DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido'&&tarefaDaPessoa(t,eu)).length:0;
+  if(esc_){
+    const e=rkEscopoAtual();
+    const base=DB.tarefas.filter(t=>t.tipo!=='followup'&&t.status!=='concluido');
+    const nMesa=eu?base.filter(t=>rkPapel(t,eu)).length:0;
+    const nTodas=base.length;
+    const socio=rkEhSocio();
+    esc_.innerHTML=`<button type="button" role="radio" aria-checked="${e==='mesa'}" class="${e==='mesa'?'on':''}" ${socio?'':'disabled title="Disponível para os sócios responsáveis pelas tarefas"'} onclick="rkMudarEscopo('mesa')">
+        <span class="rk-esc-av" style="background:${corResp(eu||'')[0]};color:${corResp(eu||'')[1]}">${socio?avatarResp(eu):'<i class="ti ti-user"></i>'}</span>Minha mesa<em>${nMesa}</em></button>
+      <button type="button" role="radio" aria-checked="${e==='todas'}" class="${e==='todas'?'on':''}" onclick="rkMudarEscopo('todas')"><i class="ti ti-users"></i>Todas as tarefas<em>${nTodas}</em></button>`;
+  }
+  if(!el)return;
+  const v=(k,ico,lbl)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-vis ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')" title="${lbl}"><i class="ti ti-${ico}"></i><span>${lbl}</span></button>`;
+  const painel=RK_PAINEIS[aba];
+  el.innerHTML=`<div class="rk-vis-grupo">${v('quadro','layout-kanban','Quadro')+v('lista','list-details','Lista')+v('calendario','calendar-month','Calendário')}</div>`
+    +(painel?`<span class="rk-vis-painel"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</span>`:'')
+    +`<button type="button" class="rk-btn-ico" id="rk-bt-mais" onclick="rkMenuMais(this)" title="Projetos, cumprimento de prazos, recados e ajustes" aria-haspopup="menu"><i class="ti ti-dots"></i></button>`;
+}
+function rkMenuMais(btn){
+  const aba=rkAba();
   const nProj=typeof projetosEmAndamento==='function'?projetosEmAndamento().length:0;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const b=(k,lbl,n)=>`<button type="button" role="tab" aria-selected="${aba===k}" class="rk-aba ${aba===k?'on':''}" onclick="mudarAbaRotina('${k}')">${lbl}${n?`<em>${n}</em>`:''}</button>`;
-  const item=(acao,ico,lbl,extra,on)=>`<button type="button" class="rk-menu-it ${on?'on':''}" onclick="rkFecharPops();${acao}"><i class="ti ti-${ico}"></i><span>${lbl}</span>${extra||''}</button>`;
-  const painel=RK_PAINEIS[aba];
-  el.innerHTML=b('quadro','Quadro')+b('mesa','Minha mesa',nMesa)+b('lista','Lista')+b('calendario','Calendário')
-    +(painel?`<button type="button" class="rk-aba on" aria-selected="true"><i class="ti ti-${painel.ico}"></i>${painel.lbl}</button>`:'')
-    +`<span class="rk-pop-wrap">
-        <button type="button" class="rk-aba rk-aba-mais ${rkPopMais?'aberto':''}" onclick="rkAlternarPop('mais',event)" title="Projetos, cumprimento de prazos, recados e ajustes do quadro" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
-        <div class="rk-pop rk-menu ${rkPopMais?'on':''}" id="rk-pop-mais" role="menu">
-          ${item(`mudarAbaRotina('projetos')`,'rocket','Projetos em andamento',nProj?`<em>${nProj}</em>`:'',aba==='projetos')}
-          ${item(`mudarAbaRotina('desempenho')`,'trending-up','Cumprimento de prazos','',aba==='desempenho')}
-          ${item(`mudarAbaRotina('recados')`,'message','Recados do escritório','',aba==='recados')}
-          <hr>
-          ${item(`abrirPainelPublicacoes('revisar')`,'news','Publicações do DJEN',nPub?`<em class="amb">${nPub}</em>`:'')}
-          ${item(`abrirConcluidasRotina()`,'history','Histórico de concluídas','')}
-          ${item(`abrirConfigColunas()`,'adjustments-horizontal','Colunas do quadro','')}
-        </div>
-      </span>`;
+  rkMenuAbrir(btn,[
+    {ico:'rocket',lbl:'Projetos em andamento',n:nProj,on:aba==='projetos',fn:`mudarAbaRotina('projetos')`},
+    {ico:'trending-up',lbl:'Cumprimento de prazos',on:aba==='desempenho',fn:`mudarAbaRotina('desempenho')`},
+    {ico:'message-2',lbl:'Recados do escritório',on:aba==='recados',fn:`mudarAbaRotina('recados')`},
+    '-',
+    {ico:'news',lbl:'Publicações do DJEN',n:nPub,amb:!!nPub,fn:`abrirPainelPublicacoes('revisar')`},
+    {ico:'history',lbl:'Histórico de concluídas',fn:`abrirConcluidasRotina()`},
+    {ico:'columns-3',lbl:'Colunas do quadro',fn:`abrirConfigColunas()`},
+  ],'dir');
 }
+
+// ─── MENU FLUTUANTE (ações do cartão, da coluna e "⋯") ─────
+// Um só elemento, posicionado sobre a página: não é cortado pela rolagem
+// das colunas nem pela borda do quadro.
+let rkMenuDe=null;
+function rkMenuAbrir(btn,itens,lado){
+  const m=document.getElementById('rk-menu');
+  if(!m||!btn)return;
+  if(rkMenuDe===btn&&m.classList.contains('on')){rkFecharMenu();return;}
+  rkFecharMenu();
+  rkMenuDe=btn;btn.classList.add('aberto');
+  m.innerHTML=itens.map(x=>x==='-'?'<hr>':typeof x==='string'?`<div class="rk-menu-tt">${x}</div>`:
+    `<button type="button" role="menuitem" class="rk-menu-it ${x.on?'on':''} ${x.perigo?'perigo':''}" ${x.off?`disabled title="${esc(x.off)}"`:''} onclick="rkFecharMenu();${x.fn}">
+      ${x.cor?`<span class="rk-menu-dot" style="--c:${x.cor}"></span>`:`<i class="ti ti-${x.ico}"></i>`}<span>${esc(x.lbl)}</span>${x.n?`<em class="${x.amb?'amb':''}">${x.n}</em>`:''}${x.on?'<i class="ti ti-check rk-menu-ok"></i>':''}</button>`).join('');
+  m.classList.add('on');
+  const r=btn.getBoundingClientRect(), w=m.offsetWidth, hgt=m.offsetHeight;
+  let left=lado==='dir'?r.left:r.right-w;
+  left=Math.max(8,Math.min(left,window.innerWidth-w-8));
+  let top=r.bottom+6;
+  if(top+hgt>window.innerHeight-8)top=Math.max(8,r.top-hgt-6);
+  m.style.left=left+'px';m.style.top=top+'px';
+  const prim=m.querySelector('button:not([disabled])');if(prim)prim.focus({preventScroll:true});
+}
+function rkFecharMenu(){
+  const m=document.getElementById('rk-menu');
+  if(m)m.classList.remove('on');
+  if(rkMenuDe){rkMenuDe.classList.remove('aberto');rkMenuDe=null;}
+}
+document.addEventListener('mousedown',e=>{
+  const m=document.getElementById('rk-menu');
+  if(m&&m.classList.contains('on')&&!m.contains(e.target)&&!(rkMenuDe&&rkMenuDe.contains(e.target)))rkFecharMenu();
+  if(rkPopFiltros&&!(e.target.closest&&e.target.closest('.rk-pop-wrap')))rkFecharPops();
+});
+document.addEventListener('scroll',e=>{if(rkMenuDe&&!(e.target&&e.target.closest&&e.target.closest('#rk-menu')))rkFecharMenu();},true);
+window.addEventListener('resize',rkFecharMenu);
 
 // faixa 2: indicadores + ferramentas (ou o "voltar" dos painéis)
 function renderBarraRotina(escopo,q,ehTarefas){
@@ -354,7 +448,7 @@ function renderBarraRotina(escopo,q,ehTarefas){
   if(!ehTarefas){
     const p=RK_PAINEIS[rkAba()]||{};
     el.innerHTML=`<button type="button" class="rk-voltar" onclick="mudarAbaRotina('quadro')"><i class="ti ti-arrow-left"></i>Voltar ao quadro</button><span class="rk-voltar-tt">${esc(p.lbl||'')}</span>`;
-    if(chips)chips.innerHTML='';
+    if(chips){chips.innerHTML='';chips.style.display='none';}
     return;
   }
   const abertas=escopo.filter(t=>t.status!=='concluido');
@@ -364,35 +458,35 @@ function renderBarraRotina(escopo,q,ehTarefas){
   const nRev=abertas.filter(t=>revPendenteRevisor(t)).length;
   const nFat=abertas.filter(t=>t.prazoFatal&&t.prazoFatal>=h&&t.prazoFatal<=fim7).length;
   const nPub=typeof pubsAnalisar==='function'?pubsAnalisar().length:0;
-  const nConf=tarefasConferir().length;
-  const ind=(k,cls,ico,n,lbl,dica)=>`<button type="button" class="rk-ind ${cls} ${n?'tem':''} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}"><i class="ti ti-${ico}"></i><b>${n}</b>${lbl}</button>`;
+  const nConf=abertas.filter(t=>t.conferir).length;
+  const ind=(k,cor,ico,n,lbl,dica)=>`<button type="button" class="rk-ind c-${cor} ${n?'tem':'zero'} ${rkAtalhoAtivo(k)?'on':''}" onclick="rkAtalho('${k}')" title="${esc(dica)}" aria-pressed="${rkAtalhoAtivo(k)}">
+      <span class="rk-ind-ico"><i class="ti ti-${ico}"></i></span><b>${n}</b><span class="rk-ind-l">${lbl}</span></button>`;
   let djen='';
-  if(nPub)djen=`<button type="button" class="rk-ind djen tem" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i><b>${nPub}</b>DJEN</button>`;
-  else if(nConf)djen=`<button type="button" class="rk-ind djen tem ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i><b>${nConf}</b>a conferir</button>`;
+  if(nPub)djen=`<button type="button" class="rk-alerta-djen" onclick="abrirPainelPublicacoes('revisar')" title="Publicações do DJEN aguardando revisão${nConf?' · '+nConf+' prazo(s) calculado(s) a conferir':''}"><i class="ti ti-news"></i>${nPub} no DJEN</button>`;
+  else if(nConf)djen=`<button type="button" class="rk-alerta-djen ${rkF.conferir?'on':''}" onclick="rkSetFiltro('conferir')" title="Prazos e audiências lidos do DJEN aguardando conferência"><i class="ti ti-alert-circle"></i>${nConf} a conferir</button>`;
 
-  const nAtivos=rkFiltrosAtivos().filter(([k])=>k!=='resp').length;
+  const nAtivos=rkFiltrosAtivos().length;
   const ord=rkOrdem();
   const ORD=[['prazo','Prazo'],['fatal','Prazo fatal'],['prioridade','Prioridade'],['recentes','Recentes'],['titulo','Título']];
   const nFatPainel=abertas.filter(t=>t.prazoFatal&&t.prazoFatal<=isoAdd(h,30)).length;
   const fatVenc=abertas.some(t=>t.prazoFatal&&t.prazoFatal<h);
+  const noQuadro=rkAba()==='quadro';
   el.innerHTML=`<div class="rk-indicadores">
       ${ind('atrasadas','vermelho','alert-triangle',nAtr,'atrasada'+(nAtr===1?'':'s'),'Tarefas abertas com prazo interno ou fatal vencido')}
-      ${ind('andamento','','player-play',nAnd,'em andamento','Tarefas na coluna Em andamento')}
-      ${ind('revisao','','eye',nRev,'em revisão','Enviadas ao outro sócio e ainda sem revisão ou aprovação')}
+      ${ind('andamento','azul','progress',nAnd,'em andamento','Tarefas na coluna Em andamento')}
+      ${ind('revisao','roxo','eye-check',nRev,'em revisão','Enviadas ao outro sócio, aguardando revisão ou aprovação')}
       ${ind('fatais','ambar','flag',nFat,'fata'+(nFat===1?'l':'is')+' em 7 dias','Prazos fatais de hoje até '+fmtDataCurta(fim7))}
       ${djen}
     </div>
     <div class="rk-ferramentas">
-      <label class="rk-ctl ${rkF.resp?'on':''}" title="Filtrar por responsável"><i class="ti ti-user"></i>
-        <select onchange="rkSetFiltro('resp',this.value)"><option value="">Todos</option>${RESP.map(r=>`<option${rkF.resp===r?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
       <span class="rk-pop-wrap">
-        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop('filtros',event)" aria-haspopup="dialog"><i class="ti ti-adjustments-horizontal"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
+        <button type="button" class="rk-ctl ${nAtivos?'on':''} ${rkPopFiltros?'aberto':''}" onclick="rkAlternarPop(event)" aria-haspopup="dialog" aria-expanded="${rkPopFiltros}"><i class="ti ti-filter"></i>Filtros${nAtivos?`<em>${nAtivos}</em>`:''}</button>
         <div class="rk-pop rk-pop-filtros ${rkPopFiltros?'on':''}" id="rk-pop-filtros" role="dialog" aria-label="Filtros">${popFiltrosHTML(escopo,q)}</div>
       </span>
-      ${rkAba()==='lista'||rkAba()==='calendario'?'':`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
+      ${noQuadro?`<label class="rk-ctl rk-ctl-ord" title="Ordenar os cartões por"><i class="ti ti-arrows-sort"></i>
         <select onchange="rkOrdenar(this.value)">${ORD.map(([k,l])=>`<option value="${k}"${ord===k?' selected':''}>${l}</option>`).join('')}</select></label>
-      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica">
-        <i class="ti ti-flag"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`}
+      <button type="button" class="rk-ctl rk-bt-fatais ${rkLateral()?'aberto':''}" onclick="rkAlternarLateral()" title="Próximos prazos fatais, em ordem cronológica" aria-expanded="${rkLateral()}">
+        <i class="ti ti-flag-filled"></i>Prazos fatais${nFatPainel?`<em class="${fatVenc?'vermelho':''}">${nFatPainel}</em>`:''}</button>`:''}
     </div>`;
 
   // faixa 3: só existe quando algo está recortando a visão
@@ -402,13 +496,13 @@ function renderBarraRotina(escopo,q,ehTarefas){
   chips.style.display='';
   const total=abertas.length;
   const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)&&t.status!=='concluido').length;
-  chips.innerHTML=`<span class="rk-cont"><b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}</span>`
+  chips.innerHTML=`<span class="rk-cont"><i class="ti ti-filter"></i>Mostrando <b>${mostradas}</b> de ${total} aberta${total===1?'':'s'}${rkEscopoAtual()==='mesa'?' da sua mesa':''}</span>`
     +ativos.map(([k,l])=>`<button type="button" class="rk-chip" onclick="rkLimparFiltro('${k}')" title="Remover este filtro">${esc(l)}<i class="ti ti-x"></i></button>`).join('')
-    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca">“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
-    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar tudo</button>`;
+    +(q?`<button type="button" class="rk-chip" onclick="rkLimparBusca()" title="Limpar a busca"><i class="ti ti-search"></i>“${esc(rotinaBusca.trim())}”<i class="ti ti-x"></i></button>`:'')
+    +`<button type="button" class="rk-limpar" onclick="rkLimparTudo()">Limpar filtros</button>`;
 }
 
-// conteúdo do popover de filtros: os recortes menos usados no dia a dia
+// conteúdo do popover de filtros
 function popFiltrosHTML(escopo,q){
   const f=rkF;
   const usados=escopo.filter(t=>t.status!=='concluido'||f.etapa==='concluido'||f.etapa==='todas');
@@ -418,9 +512,11 @@ function popFiltrosHTML(escopo,q){
   const procs=pids.map(processoPorId).filter(Boolean).sort((a,b)=>String(a.numCNJ||a.num).localeCompare(String(b.numCNJ||b.num)));
   const opt=(v,l,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(l)}</option>`;
   const campo=(k,lbl,ops)=>`<label class="rk-pf-campo ${f[k]?'on':''}"><span>${lbl}</span><select onchange="rkSetFiltro('${k}',this.value)">${ops}</select></label>`;
-  const chk=(k,lbl,dica)=>`<label class="rk-pf-chk" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><span>${lbl}</span></label>`;
+  const chk=(k,lbl,ico,dica)=>`<label class="rk-pf-chk ${f[k]?'on':''}" title="${esc(dica)}"><input type="checkbox" ${f[k]?'checked':''} onchange="rkSetFiltro('${k}',this.checked)"><i class="ti ti-${ico}"></i><span>${lbl}</span></label>`;
   const mostradas=escopo.filter(t=>rkPassaFiltros(t,q)).length;
-  return `<div class="rk-pf-grade">
+  return `<div class="rk-pf-h"><b>Filtros</b><span>combinam entre si</span></div>
+    <div class="rk-pf-grade">
+      ${campo('resp','Responsável',opt('','Todos',!f.resp)+RESP.map(r=>opt(r,r,f.resp===r)).join(''))}
       ${campo('cli','Cliente',opt('','Todos',!f.cli)+clientes.map(c=>opt(c.id,c.curto||c.nome,f.cli===c.id)).join(''))}
       ${campo('proc','Processo',opt('','Todos',!f.proc)+procs.map(p=>opt(p.id,(p.numCNJ||p.num)+(p.ativo?' · '+p.ativo:''),f.proc===p.id)).join(''))}
       ${campo('tipo','Categoria',opt('','Todas',!f.tipo)+tiposTarefa().filter(x=>x.key!=='followup').map(x=>opt(x.key,x.lbl,f.tipo===x.key)).join(''))}
@@ -429,39 +525,57 @@ function popFiltrosHTML(escopo,q){
       ${campo('periodo','Prazo dentro de',opt('','Qualquer data',!f.periodo)+RK_PERIODOS.map(p=>opt(p.k,p.lbl,f.periodo===p.k)).join(''))}
     </div>
     <div class="rk-pf-chks">
-      ${chk('atrasadas','Atrasadas','Prazo interno ou fatal vencido')}
-      ${chk('fatais','Com prazo fatal','Só tarefas com prazo fatal processual')}
-      ${chk('semResp','Sem responsável','Tarefas ainda sem responsável definido')}
-      ${chk('semPrazo','Sem prazo','Tarefas sem prazo interno nem fatal')}
-      ${chk('conferir','A conferir (DJEN)','Prazos lidos do DJEN que ainda não foram conferidos')}
+      ${chk('atrasadas','Atrasadas','alert-triangle','Prazo interno ou fatal vencido')}
+      ${chk('fatais','Com prazo fatal','flag','Só tarefas com prazo fatal processual')}
+      ${chk('semResp','Sem responsável','user-question','Tarefas ainda sem responsável definido')}
+      ${chk('semPrazo','Sem prazo','calendar-off','Tarefas sem prazo interno nem fatal')}
+      ${chk('conferir','A conferir (DJEN)','alert-circle','Prazos lidos do DJEN que ainda não foram conferidos')}
     </div>
     <div class="rk-pf-pe"><span><b>${mostradas}</b> tarefa${mostradas===1?'':'s'} no recorte</span>
       <button type="button" class="rk-b0" onclick="rkLimparTudo()">Limpar</button>
       <button type="button" class="rk-b1" onclick="rkFecharPops()">Pronto</button></div>`;
 }
-
-// popovers (filtros e menu "⋯"): ficam abertos entre um desenho e outro
-function rkAlternarPop(qual,ev){
+function rkAlternarPop(ev){
   if(ev)ev.stopPropagation();
-  const abrir=qual==='filtros'?!rkPopFiltros:!rkPopMais;
-  rkPopFiltros=qual==='filtros'&&abrir;
-  rkPopMais=qual==='mais'&&abrir;
+  rkPopFiltros=!rkPopFiltros;rkFecharMenu();
   rkSincronizarPops();
 }
-function rkFecharPops(){rkPopFiltros=false;rkPopMais=false;rkSincronizarPops();}
+function rkFecharPops(){rkPopFiltros=false;rkSincronizarPops();}
 function rkSincronizarPops(){
-  const pf=document.getElementById('rk-pop-filtros'), pm=document.getElementById('rk-pop-mais');
-  if(pf){pf.classList.toggle('on',rkPopFiltros);pf.previousElementSibling&&pf.previousElementSibling.classList.toggle('aberto',rkPopFiltros);}
-  if(pm){pm.classList.toggle('on',rkPopMais);pm.previousElementSibling&&pm.previousElementSibling.classList.toggle('aberto',rkPopMais);}
+  const pf=document.getElementById('rk-pop-filtros');
+  if(pf){pf.classList.toggle('on',rkPopFiltros);const b=pf.previousElementSibling;if(b){b.classList.toggle('aberto',rkPopFiltros);b.setAttribute('aria-expanded',rkPopFiltros);}}
 }
-document.addEventListener('mousedown',e=>{
-  if(!rkPopFiltros&&!rkPopMais)return;
-  if(e.target.closest&&e.target.closest('.rk-pop-wrap'))return;
-  rkFecharPops();
-});
-function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';renderRotina();}
+function rkLimparBusca(){rotinaBusca='';const b=document.getElementById('rot-busca');if(b)b.value='';rkAnimar='filtro';renderRotina();}
 
 // ─── QUADRO ──────────────────────────────────────────────
+const RK_ICO_COL={afazer:'circle-dashed',andamento:'progress',revisao:'eye-check',aguardando:'hourglass-high',concluido:'circle-check-filled'};
+// colunas recolhidas (por usuário). Concluídas começa recolhida: não
+// disputa largura com as etapas de trabalho, mas segue recebendo cartões.
+function rkColRecolhida(k){
+  if(rkF.etapa===k)return false;
+  const r=rotinaPref.recolhidas||{};
+  return r[k]===undefined?k==='concluido':!!r[k];
+}
+function rkAlternarColuna(k){
+  rotinaPref.recolhidas={...(rotinaPref.recolhidas||{}),[k]:!rkColRecolhida(k)};
+  salvarPrefRotina();renderRotina();
+}
+function rkMenuColuna(btn,k){
+  const c=colunaInfo(k), pode=k!=='concluido'&&k!=='revisao';
+  const ord=rkOrdem();
+  rkMenuAbrir(btn,[
+    ...(pode?[{ico:'plus',lbl:'Adicionar tarefa aqui',fn:`rkAbrirAdd('${k}')`}]:[]),
+    {ico:'layout-sidebar-left-collapse',lbl:'Recolher coluna',fn:`rkAlternarColuna('${k}')`},
+    ...(k==='concluido'?[{ico:'history',lbl:'Histórico completo',fn:'abrirConcluidasRotina()'}]:[]),
+    '-','Ordenar cartões por',
+    {ico:'calendar-event',lbl:'Prazo mais próximo',on:ord==='prazo',fn:`rkOrdenar('prazo')`},
+    {ico:'flag',lbl:'Prazo fatal',on:ord==='fatal',fn:`rkOrdenar('fatal')`},
+    {ico:'flag-3',lbl:'Prioridade',on:ord==='prioridade',fn:`rkOrdenar('prioridade')`},
+    {ico:'clock',lbl:'Mais recentes',on:ord==='recentes',fn:`rkOrdenar('recentes')`},
+    '-',
+    {ico:'adjustments-horizontal',lbl:'Configurar colunas…',fn:'abrirConfigColunas()'},
+  ]);
+}
 function renderQuadroRotina(escopo,q){
   const el=document.getElementById('rk-quadro');
   const lat=document.getElementById('rk-lateral');
@@ -482,46 +596,93 @@ function renderQuadroRotina(escopo,q){
     (mapa[col]||mapa.afazer).push(t);
   });
   const visiveis=rkF.etapa&&rkF.etapa!=='todas'?cols.filter(c=>c.key===rkF.etapa):cols;
-  el.classList.toggle('so-uma',visiveis.length===1);
   const filtrado=!!(q||rkFiltrosAtivos().length);
+  const eu=EU&&EU.nome, mesa=rkEscopoAtual()==='mesa';
+
+  // posição atual dos cartões, para animar a mudança de coluna (FLIP)
+  const antes=rkFlip; rkFlip=null;
+
+  // a rolagem de cada coluna sobrevive ao redesenho
+  const rolagem={};
+  el.querySelectorAll('.rk-col').forEach(c=>{const b=c.querySelector('.rk-col-corpo');if(b&&c.dataset.col)rolagem[c.dataset.col]=b.scrollTop;});
+  el.classList.toggle('so-uma',visiveis.length===1);
+  el.removeAttribute('aria-busy');
   el.innerHTML=visiveis.map(c=>{
     let itens=mapa[c.key]||[];
     if(c.key==='concluido')itens=itens.sort((a,b)=>(b.concluidoEm||'')<(a.concluidoEm||'')?-1:1);
     else itens=itens.sort(cmp);
+    const n=itens.length;
+    const ico=RK_ICO_COL[c.key]||'circle';
+    const drop=`ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')"`;
+    if(rkColRecolhida(c.key)){
+      return `<section class="rk-col recolhida ${rkPulso===c.key?'pulso':''}" data-col="${c.key}" style="--c:${c.cor}" ${drop}>
+        <button type="button" class="rk-col-faixa" onclick="rkAlternarColuna('${c.key}')" title="Expandir ${esc(c.lbl)}${c.key==='concluido'?' (últimos '+RK_CONCL_DIAS+' dias)':''}">
+          <span class="rk-col-ico"><i class="ti ti-${ico}"></i></span><span class="rk-col-n">${n}</span><span class="rk-col-vert">${esc(c.lbl)}</span>
+          <i class="ti ti-chevrons-right rk-col-exp"></i></button>
+      </section>`;
+    }
     const lim=rkColLimite[c.key]||RK_COL_LIMITE;
-    const corpo=itens.slice(0,lim).map(cartaoRotinaHTML).join('');
-    const resto=itens.length-lim;
+    const corpo=itens.slice(0,lim).map(t=>cartaoRotinaHTML(t,mesa?rkPapel(t,eu):'')).join('');
+    const resto=n-lim;
     const podeCriar=c.key!=='concluido'&&c.key!=='revisao';
     let pe='';
     if(c.key==='concluido'){
-      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>itens.length?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
+      pe=`<button type="button" class="rk-col-add" onclick="abrirConcluidasRotina()"><i class="ti ti-history"></i>${totalConcl>n?'Ver todas as '+totalConcl:'Histórico de concluídas'}</button>`;
     }else if(podeCriar){
       pe=rkAddCol===c.key
-        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="Título da tarefa" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
+        ?`<div class="rk-add"><textarea id="rk-add-in" rows="2" placeholder="O que precisa ser feito?" onkeydown="rkAddTecla(event,'${c.key}')"></textarea>
            <div class="rk-add-bt"><button type="button" class="rk-b1" onclick="rkCriarNaColuna('${c.key}')">Adicionar</button><button type="button" class="rk-b0" onclick="rkFecharAdd()">Cancelar</button>
-           <span>${rkF.resp?esc(rkF.resp):EU&&RESP.includes(EU.nome)?esc(EU.nome):'sem responsável'} · Enter</span></div></div>`
-        :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><i class="ti ti-plus"></i>Adicionar tarefa</button>`;
+           <span><i class="ti ti-user"></i>${rkF.resp?esc(rkF.resp):eu&&RESP.includes(eu)?esc(eu):'sem responsável'}</span></div></div>`
+        :`<button type="button" class="rk-col-add" onclick="rkAbrirAdd('${c.key}')"><span class="rk-col-add-ico"><i class="ti ti-plus"></i></span>Adicionar tarefa</button>`;
     }
-    const n=itens.length;
-    return `<section class="rk-col" data-col="${c.key}" style="--c:${c.cor}" ondragover="rkDragOver(event,'${c.key}')" ondragleave="rkDragLeave(event)" ondrop="rkDrop(event,'${c.key}')">
+    const vazia=c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias'
+      :filtrado?'Nenhuma tarefa neste recorte'
+      :({afazer:'Nada na fila',andamento:'Nada em execução agora',revisao:'Nada aguardando revisão',aguardando:'Nenhuma pendência externa'}[c.key]||'Nenhuma tarefa');
+    return `<section class="rk-col ${rkPulso===c.key?'pulso':''}" data-col="${c.key}" style="--c:${c.cor}" ${drop}>
       <header class="rk-col-h" title="${esc(c.dica||'')}">
-        <span class="rk-col-dot"></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
-        ${c.key==='concluido'&&rkF.etapa!=='concluido'?`<span class="rk-col-sub">${RK_CONCL_DIAS} dias</span>`:''}
-        ${podeCriar?`<button type="button" class="rk-col-plus" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
+        <span class="rk-col-ico"><i class="ti ti-${ico}"></i></span><b>${esc(c.lbl)}</b><span class="rk-col-n">${n}</span>
+        <span class="rk-col-acoes">
+          ${podeCriar?`<button type="button" class="rk-btn-ico mini" onclick="rkAbrirAdd('${c.key}')" title="Nova tarefa em ${esc(c.lbl)}"><i class="ti ti-plus"></i></button>`:''}
+          <button type="button" class="rk-btn-ico mini" onclick="rkMenuColuna(this,'${c.key}')" title="Ações da coluna" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+        </span>
       </header>
-      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia">${c.key==='concluido'?'Nada concluído nos últimos '+RK_CONCL_DIAS+' dias':filtrado?'Nada neste recorte':'Nenhuma tarefa'}</div>`}
-        ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}</div>
+      <div class="rk-col-corpo">${corpo||`<div class="rk-col-vazia"><i class="ti ti-${ico}"></i>${vazia}</div>`}
+        ${resto>0?`<button type="button" class="rk-col-mais" onclick="rkMaisColuna('${c.key}')">Mostrar mais ${resto}</button>`:''}
+        <div class="rk-soltar"><i class="ti ti-arrow-bar-to-down"></i>Soltar em ${esc(c.lbl)}</div></div>
       <footer class="rk-col-pe">${pe}</footer>
     </section>`;
   }).join('');
+  rkPulso='';
+  el.querySelectorAll('.rk-col').forEach(c=>{const b=c.querySelector('.rk-col-corpo');if(b&&rolagem[c.dataset.col])b.scrollTop=rolagem[c.dataset.col];});
 
   if(lat){
     lat.classList.toggle('on',rkLateral());
     lat.innerHTML=rkLateral()?painelFataisHTML(escopo):'';
   }
+  if(antes)rkFlipAplicar(antes);
+  else if(rkAnimar==='filtro'){el.classList.remove('rk-entra');void el.offsetWidth;el.classList.add('rk-entra');}
   rkFocoAdd();
   rkAjustarAltura();
   requestAnimationFrame(rkAjustarAltura);
+}
+// FLIP: guarda onde cada cartão estava e, depois do novo desenho, anima do
+// lugar antigo para o novo. Só é usado quando um cartão muda de etapa.
+function rkFlipCapturar(){
+  const m={};
+  document.querySelectorAll('#rk-quadro .rk-card').forEach(c=>{m[c.dataset.id]=c.getBoundingClientRect();});
+  return m;
+}
+function rkFlipAplicar(antes){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  document.querySelectorAll('#rk-quadro .rk-card').forEach(c=>{
+    const a=antes[c.dataset.id];
+    const b=c.getBoundingClientRect();
+    if(!a){if(c.animate)c.animate([{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});return;}
+    const dx=a.left-b.left, dy=a.top-b.top;
+    if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+    if(c.animate)c.animate([{transform:`translate(${dx}px,${dy}px)`,boxShadow:'0 12px 28px -8px rgba(16,24,40,.28)'},{transform:'none'}],
+      {duration:Math.abs(dx)>4?340:220,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
 }
 function rkMaisColuna(k){rkColLimite[k]=(rkColLimite[k]||RK_COL_LIMITE)+RK_COL_LIMITE;renderRotina();}
 // o quadro ocupa a altura que sobra da janela: cada coluna rola sozinha
@@ -549,15 +710,17 @@ window.addEventListener('resize',()=>{if(typeof telaAtiva==='function'&&telaAtiv
     .observe(v,{attributes:true,attributeFilter:['class']});
 })();
 
-// Cartão enxuto: título, cliente, o prazo que mais importa e o responsável.
-// O prazo fatal, quando existe, é a data principal; o interno vira um texto
-// secundário. Categoria, processo, revisor e histórico ficam no painel da
-// tarefa. Os sinais restantes são ícones pequenos e neutros, com cor só
-// quando dizem algo (urgência, pendência, aprovação).
+// ─── CARTÃO ──────────────────────────────────────────────
+// Título em destaque, cliente em segundo plano, uma etiqueta de prazo,
+// prioridade quando há, progresso do checklist e o responsável. A faixa
+// lateral só aparece em situação que pede atenção:
+//   vermelha  atrasada, ou prazo fatal vencido/em até 2 dias
+//   marinho   tem prazo fatal (ainda com folga)
+//   laranja   prioridade urgente
 function rkPrazoHTML(t){
   if(t.status==='concluido'){
     const ci=conclusaoInfo(t);
-    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-check"></i>${ci.data?fmtDataCurta(ci.data):'concluída'}</span>`;
+    return `<span class="rk-pz ok" title="${esc(ci.titulo||'Concluída')}"><i class="ti ti-circle-check-filled"></i>${ci.data?'Concluída '+fmtDataCurta(ci.data):'Concluída'}</span>`;
   }
   const h=hojeISO();
   if(t.prazoFatal){
@@ -565,46 +728,68 @@ function rkPrazoHTML(t){
     let sec='';
     if(t.prazo&&t.prazo!==t.prazoFatal){
       const atr=t.prazo<h;
-      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}">interno ${esc(rotuloDia(t.prazo).toLowerCase())}</span>`;
+      sec=`<span class="rk-pz-sec ${atr?'atr':''}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))}${atr?' — vencido':''}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}</span>`;
     }
-    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal ${esc(rotuloDia(t.prazoFatal).replace(/^(Hoje|Amanhã|Ontem)$/,m=>m.toLowerCase()))}</span>${sec}`;
+    const txt=rotuloDia(t.prazoFatal);
+    return `<span class="rk-pz fatal u-${u}" title="Prazo fatal: ${esc(fmtDataSem(t.prazoFatal))} — ${esc(diasRestantesTxt(t.prazoFatal))}"><i class="ti ti-flag-filled"></i>Fatal · ${esc(/^(Hoje|Amanhã|Ontem)$/.test(txt)?txt.toLowerCase():txt)}</span>${sec}`;
   }
   if(t.prazo){
     const u=urgDe(t.prazo);
-    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-calendar"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
+    return `<span class="rk-pz u-${u}" title="Prazo interno: ${esc(fmtDataSem(t.prazo))} — ${esc(diasRestantesTxt(t.prazo))}"><i class="ti ti-${u==='atrasado'?'alert-triangle':'calendar'}"></i>${esc(rotuloDia(t.prazo))}${t.hora?' · '+esc(t.hora):''}</span>`;
   }
-  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido">Sem prazo</span>`;
+  return `<span class="rk-pz vazio" title="Tarefa sem prazo definido"><i class="ti ti-calendar-off"></i>Sem prazo</span>`;
 }
-function cartaoRotinaHTML(t){
+function rkFaixaCartao(t){
+  if(t.status==='concluido')return '';
+  const h=hojeISO();
+  if(tarefaAtrasada(t))return 'vermelha';
+  if(t.prazoFatal&&diasEntreISO(h,t.prazoFatal)<=2)return 'vermelha';
+  if(t.prazoFatal)return 'fatal';
+  if(t.prioridade==='urgente')return 'urgente';
+  return '';
+}
+function cartaoRotinaHTML(t,papel){
   const cli=t.cid&&DB.clientes.find(c=>c.id===t.cid), p=processoPorId(t.pid);
   const done=t.status==='concluido';
   const av=corResp(t.resp);
+  const eu=EU&&EU.nome;
+  const topo=[];
+  if(!done&&t.prioridade==='urgente')topo.push(`<span class="rk-prio p-urgente"><i class="ti ti-flag-3-filled"></i>Urgente</span>`);
+  else if(!done&&t.prioridade==='alta')topo.push(`<span class="rk-prio p-alta"><i class="ti ti-flag-3-filled"></i>Alta</span>`);
+  if(papel==='revisa'){
+    const enviada=t.revEnviado;
+    topo.push(`<span class="rk-papel ${enviada?'agora':''}" title="${enviada?'Enviada para você '+(revProximaAcao(t)==='aprovar'?'aprovar':'revisar'):'Você será o revisor quando '+esc(t.resp)+' enviar'}"><i class="ti ti-eye-check"></i>${enviada?(revProximaAcao(t)==='aprovar'?'Aprovar':'Revisar')+' agora':'Você revisa'}</span>`);
+  }
   const sinais=[];
   if(!done){
-    if(t.prioridade==='urgente')sinais.push(`<i class="ti ti-flag-3-filled s-verm" title="Prioridade urgente"></i>`);
-    else if(t.prioridade==='alta')sinais.push(`<i class="ti ti-flag-3-filled s-amb" title="Prioridade alta"></i>`);
     if(t.conferir)sinais.push(`<i class="ti ti-alert-circle s-amb" title="Prazo lido do DJEN — confira antes de trabalhar nele"></i>`);
-    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
-    if(t.revPede&&t.resp){
+    if(t.aguardando)sinais.push(`<i class="ti ti-hourglass-high s-amb" title="${esc('Aguardando: '+(t.aguardando.motivo||'retorno')+(t.aguardando.desde?' · '+tempoRelativo(t.aguardando.desde):''))}"></i>`);
+    if(t.revPede&&t.resp&&papel!=='revisa'){
       const prox=revProximaAcao(t), quem=revisorDa(t);
-      if(!prox)sinais.push(`<i class="ti ti-circle-check s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
-      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye ${EU&&EU.nome===quem?'s-azul':''}" title="${esc(EU&&EU.nome===quem?'Aguarda a sua '+(prox==='aprovar'?'aprovação':'revisão'):'Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
+      if(!prox)sinais.push(`<i class="ti ti-circle-check-filled s-verde" title="${esc((t.revEstado==='aprovado'?'Aprovada':'Revisada')+(t.revPorQuem?' por '+t.revPorQuem:'')+' · pode concluir')}"></i>`);
+      else if(t.revEnviado)sinais.push(`<i class="ti ti-eye-check s-roxo" title="${esc('Com '+quem+' para '+(prox==='aprovar'?'aprovar':'revisar'))}"></i>`);
     }
   }
-  const et=etapasDe(t);
-  if(et.length&&!done){const f=et.filter(x=>x.feita).length;sinais.push(`<span class="rk-sn ${f===et.length?'s-verde':''}" title="Checklist: ${f} de ${et.length}"><i class="ti ti-list-check"></i>${f}/${et.length}</span>`);}
   const nc=Array.isArray(t.comentarios)?t.comentarios.length:0;
   if(nc)sinais.push(`<span class="rk-sn" title="${nc} comentário${nc>1?'s':''}"><i class="ti ti-message-circle"></i>${nc}</span>`);
+  const et=etapasDe(t), feitas=et.filter(x=>x.feita).length;
+  const prog=et.length?`<div class="rk-prog ${feitas===et.length?'ok':''}" title="Checklist: ${feitas} de ${et.length}"><span class="rk-prog-trilho"><span style="width:${Math.round(feitas*100/et.length)}%"></span></span><small>${feitas}/${et.length}</small></div>`:'';
   const sub=cli?(cli.curto||cli.nome):p?(p.numCNJ||p.num):'';
   const subDica=[cli&&cli.nome,p&&(p.numCNJ||p.num)].filter(Boolean).join(' · ');
   const bloq=revBloqueiaConclusao(t);
-  return `<article class="rk-card ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
+  const faixa=rkFaixaCartao(t);
+  return `<article class="rk-card ${faixa?'f-'+faixa:''} ${done?'feita':''} ${rotSel===t.id?'sel':''}" id="rk-${t.id}" data-id="${t.id}" draggable="true"
       ondragstart="rkDragStart(event,'${t.id}')" ondragend="rkDragEnd(event)" onclick="abrirTarefaRotina('${t.id}')" tabindex="0"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}">
-    <button type="button" class="rk-ck ${done?'on':''}" onclick="event.stopPropagation();${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}"
-      title="${done?'Reabrir':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'check':bloq?'lock':'check'}"></i></button>
+      onkeydown="if(event.key==='Enter'){event.preventDefault();abrirTarefaRotina('${t.id}')}" aria-label="${esc(t.titulo)}">
+    <div class="rk-rap" onclick="event.stopPropagation()">
+      <button type="button" class="rk-rap-ok ${done?'on':''}" onclick="${done?`reabrirTarefa('${t.id}')`:`concluirRapido('${t.id}')`}" title="${done?'Reabrir tarefa':bloq?esc(avisoRevConclusao(t)):'Concluir'}"><i class="ti ti-${done?'arrow-back-up':bloq?'lock':'check'}"></i></button>
+      <button type="button" onclick="abrirModalTarefa('${t.id}',null)" title="Editar no formulário"><i class="ti ti-pencil"></i></button>
+      <button type="button" onclick="rkMenuCartao(this,'${t.id}')" title="Mover e outras ações" aria-haspopup="menu"><i class="ti ti-dots"></i></button>
+    </div>
+    ${topo.length?`<div class="rk-topo-cartao">${topo.join('')}</div>`:''}
     <h4 class="rk-tit" title="${esc(t.titulo)}">${esc(t.titulo)}</h4>
-    ${sub?`<div class="rk-sub" title="${esc(subDica)}">${esc(sub)}</div>`:''}
+    ${sub?`<div class="rk-sub" title="${esc(subDica)}"><i class="ti ti-${cli?'user':'gavel'}"></i><span>${esc(sub)}</span></div>`:''}
+    ${prog}
     <div class="rk-card-pe">
       <div class="rk-pzs">${rkPrazoHTML(t)}</div>
       ${sinais.length?`<div class="rk-sinais">${sinais.join('')}</div>`:''}
@@ -612,43 +797,56 @@ function cartaoRotinaHTML(t){
     </div>
   </article>`;
 }
+// menu "⋯" do cartão: mover entre etapas sem arrastar (também no toque)
+function rkMenuCartao(btn,id){
+  const t=DB.tarefas.find(x=>x.id===id);if(!t)return;
+  const atual=colunaDaTarefa(t), done=t.status==='concluido';
+  rkMenuAbrir(btn,[
+    {ico:'layout-sidebar-right',lbl:'Abrir detalhes',fn:`abrirTarefaRotina('${id}')`},
+    {ico:'pencil',lbl:'Editar no formulário',fn:`abrirModalTarefa('${id}',null)`},
+    ...(!done?[{ico:'calendar-plus',lbl:'Adiar 1 dia útil',fn:`adiarTarefa('${id}','util')`}]:[]),
+    '-','Mover para',
+    ...colunasRotina().map(c=>{const m=rkMotivoBloqueio(t,c.key);return {cor:c.cor,lbl:c.lbl,on:c.key===atual,off:c.key!==atual&&m?m:'',fn:c.key===atual?'':`moverTarefa('${id}','${c.key}')`};}),
+  ]);
+}
 
 // ─── PAINEL RETRÁTIL: PRÓXIMOS PRAZOS FATAIS ─────────────
-// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica;
-// "mostrar mais" estende o horizonte de 30 em 30 dias.
+// Vencidos, próximos 7 dias e próximos 30 dias, em ordem cronológica, com
+// cliente, processo, data e responsável; "mostrar mais" estende de 30 em 30.
 function painelFataisHTML(escopo){
   const h=hojeISO(), fim7=isoAdd(h,7), lim=isoAdd(h,rkFatalDias);
   const todas=escopo.filter(t=>t.status!=='concluido'&&t.prazoFatal).sort((a,b)=>a.prazoFatal<b.prazoFatal?-1:a.prazoFatal>b.prazoFatal?1:0);
   const lista=todas.filter(t=>t.prazoFatal<=lim);
   const depois=todas.length-lista.length;
   const grupos=[
-    {lbl:'Vencidos',cls:'atrasado',f:t=>t.prazoFatal<h},
-    {lbl:'Próximos 7 dias',cls:'semana',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
-    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',f:t=>t.prazoFatal>fim7},
+    {lbl:'Vencidos',cls:'vermelho',ico:'alert-triangle',f:t=>t.prazoFatal<h},
+    {lbl:'Próximos 7 dias',cls:'ambar',ico:'clock-hour-4',f:t=>t.prazoFatal>=h&&t.prazoFatal<=fim7},
+    {lbl:rkFatalDias>30?'Até '+fmtDataCurta(lim):'Próximos 30 dias',cls:'neutro',ico:'calendar',f:t=>t.prazoFatal>fim7},
   ];
   const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   let corpo='';
   grupos.forEach(g=>{
     const its=lista.filter(g.f);
     if(!its.length)return;
-    corpo+=`<div class="rk-fg"><div class="rk-fg-h g-${g.cls}">${g.lbl}<em>${its.length}</em></div>`
+    corpo+=`<section class="rk-fg g-${g.cls}"><div class="rk-fg-h"><i class="ti ti-${g.ico}"></i>${g.lbl}<em>${its.length}</em></div>`
       +its.map(t=>{
         const df=diasEntreISO(h,t.prazoFatal), u=urgDe(t.prazoFatal);
-        const cli=nomeCliente(t.cid);
-        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':diaSemanaCurto(t.prazoFatal)+' · em '+plural(df);
+        const cli=nomeCliente(t.cid), p=processoPorId(t.pid), av=corResp(t.resp);
+        const quando=df<0?'vencido há '+plural(-df):df===0?'vence hoje':df===1?'vence amanhã':'em '+plural(df);
         return `<button type="button" class="rk-fi u-${u} ${rotSel===t.id?'sel':''}" onclick="abrirTarefaRotina('${t.id}')">
-          <span class="rk-fi-d"><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
+          <span class="rk-fi-d"><small>${diaSemanaCurto(t.prazoFatal)}</small><b>${t.prazoFatal.slice(8,10)}</b><small>${MES[+t.prazoFatal.slice(5,7)-1]}</small></span>
           <span class="rk-fi-tx"><b>${esc(t.titulo)}</b>
-            <span>${esc([cli||'sem cliente',t.resp||'sem responsável'].join(' · '))}</span>
-            <span class="rk-fi-q">${quando}</span></span>
+            <span class="rk-fi-cli">${cli?esc(cli):'<i>sem cliente</i>'}</span>
+            ${p?`<span class="rk-fi-proc">${esc(p.numCNJ||p.num)}</span>`:''}
+            <span class="rk-fi-pe"><span class="rk-av mini ${t.resp?'':'vazio'}" style="background:${av[0]};color:${av[1]}">${t.resp?avatarResp(t.resp):'?'}</span>${esc(t.resp||'sem responsável')}<span class="rk-fi-q">${quando}</span></span></span>
         </button>`;
-      }).join('')+'</div>';
+      }).join('')+'</section>';
   });
-  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i>Nenhum prazo fatal em aberto até ${fmtDataCurta(lim)}.</div>`;
-  return `<div class="rk-lat-h"><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}</span>
-      <button type="button" class="rk-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
+  if(!corpo)corpo=`<div class="rk-f-vazio"><i class="ti ti-shield-check"></i><b>Nenhum prazo fatal em aberto</b>até ${fmtDataSem(lim)}${rkEscopoAtual()==='mesa'?' na sua mesa':''}.</div>`;
+  return `<div class="rk-lat-h"><span class="rk-lat-ico"><i class="ti ti-flag-filled"></i></span><div><b>Prazos fatais</b><span>${lista.length} até ${fmtDataCurta(lim)}${rkEscopoAtual()==='mesa'?' · sua mesa':''}</span></div>
+      <button type="button" class="rk-btn-ico" onclick="rkAlternarLateral()" title="Fechar painel"><i class="ti ti-x"></i></button></div>
     <div class="rk-lat-corpo">${corpo}
-      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()">Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
+      ${depois?`<button type="button" class="rk-col-mais" onclick="rkFatalMais()"><i class="ti ti-calendar-plus"></i>Mostrar mais 30 dias · ${depois} depois de ${fmtDataCurta(lim)}</button>`
         :rkFatalDias>30?`<button type="button" class="rk-col-mais" onclick="rkFatalDias=30;renderRotina()">Voltar aos próximos 30 dias</button>`:''}
     </div>`;
 }
@@ -754,6 +952,8 @@ function moverTarefa(id,col,silencioso){
   const motivo=rkMotivoBloqueio(t,col);
   if(motivo){mostrarToast(motivo);return false;}
   const snap=rkSnapshot(t);
+  rkFlip=rkFlipCapturar();
+  if(rkColRecolhida(col))rkPulso=col;
   const destino=colunaInfo(col), origem=colunaInfo(de);
   const eu=EU?EU.nome:'';
   const saiDaRevisao=de==='revisao'&&col!=='concluido';
@@ -804,10 +1004,13 @@ function concluirRapido(id){
   if(revBloqueiaConclusao(t)){mostrarToast(avisoRevConclusao(t));return;}
   const snap=rkSnapshot(t);
   aplicarStatusTarefa(t,'concluido');
-  const card=document.getElementById('rk-'+id);
-  if(card)card.classList.add('saindo');
   salvarDB();
-  setTimeout(refreshUI,180);
+  // confirmação visual no próprio cartão antes de ele seguir para Concluídas
+  const card=document.getElementById('rk-'+id);
+  if(card){
+    card.classList.add('concluindo');
+    setTimeout(()=>{rkFlip=rkFlipCapturar();if(rkColRecolhida('concluido'))rkPulso='concluido';refreshUI();},420);
+  }else refreshUI();
   const ci=conclusaoInfo(t);
   const sufixo=ci&&ci.cat==='atrasada'?' com '+plural(ci.dias,' de atraso'):ci&&(ci.cat==='antecipada'||ci.cat==='noprazo')?' no prazo':'';
   mostrarToast('Concluída'+sufixo+': '+t.titulo,'Desfazer',()=>{rkRestaurar(t,snap);salvarDB();refreshUI();});
